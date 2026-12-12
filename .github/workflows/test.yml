@@ -1,0 +1,70 @@
+name: Migration checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test
+
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: check
+        with:
+          dialect: postgres
+          path: examples/postgres/staged.sql
+          fail-on: warning
+      - name: Verify output contract
+        run: |
+          test "${{ steps.check.outputs.files }}" = 1
+          test "${{ steps.check.outputs.findings }}" = 0
+
+  staged-database-examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-only
+          MYSQL_DATABASE: guard
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci-only"
+          --health-interval 3s --health-timeout 4s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check staged SQL against disposable databases
+        env:
+          PG: ${{ job.services.postgres.id }}
+          MY: ${{ job.services.mysql.id }}
+        run: |
+          docker exec "$PG" psql -U postgres -v ON_ERROR_STOP=1 -c 'CREATE TABLE orders (customer_id int, total_cents int)'
+          docker exec -i "$PG" psql -U postgres -v ON_ERROR_STOP=1 < examples/postgres/staged.sql
+          docker exec "$MY" mysql -uroot -pci-only guard -e 'CREATE TABLE orders (customer_id INT, total_cents INT) ENGINE=InnoDB'
+          docker exec -i "$MY" mysql -uroot -pci-only guard < examples/mysql/staged.sql

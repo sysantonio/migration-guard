@@ -1,0 +1,26 @@
+name: Migration Guard
+description: Check PostgreSQL or MySQL migrations for destructive and locking operations
+inputs:
+  dialect:
+    description: postgres or mysql
+    required: true
+  path:
+    description: SQL file or directory in the checked out workspace
+    required: true
+  base:
+    description: Optional full base SHA to compare against HEAD
+    required: false
+  wrapped:
+    description: The migration runner wraps each file in a transaction
+    default: 'false'
+  fail-on:
+    description: Minimum level that should block the change, error or warning
+    default: error
+outputs:
+  findings:
+    description: Total number of findings
+  files:
+    description: Number of SQL files checked
+runs:
+  using: node24
+  main: action.mjs
