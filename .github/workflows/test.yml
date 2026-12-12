@@ -36,7 +36,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
-      - run: node --test dashboard/checks.mjs
+      - name: Validate workspace and concurrent SQLite workload
+        run: |
+          node dashboard/doctor.mjs --json
+          npm run validate:local
       - name: Test private workspace UI in Chrome
         run: |
           npm install --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.54.2
@@ -115,7 +118,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: sysantonio/sql-time-machine
-          ref: 5e3e1d17e270fc56e542e155856308f81ccb7ac1
+          ref: a43ddceb970205af150107e6315a5962a50a5c7d
           path: engine
           persist-credentials: false
       - name: Build native and browser engines from one revision

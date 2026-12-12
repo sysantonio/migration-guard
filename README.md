@@ -125,3 +125,7 @@ Start with [the setup guide](docs/onboarding.md) to generate a project config, p
 ## v0.5 private workspace
 
 Use [the dashboard guide](docs/dashboard.md) to register projects and import committed migration and query-performance evidence into a private SQLite database. Node.js 24+; loopback-only browser with operator token; no external service. Critical workloads can require independent sample counts, median thresholds and access-path gates. Optional GitHub App publication uses an explicitly bound repository/installation and checks exact PR head/base before publishing. See the guide for the trusted collector and limitations. The recommendations are measured-evidence guidance, not automatically generated or applied SQL.
+
+## Validation candidate v0.5.1
+
+See [local validation](docs/validation.md) for offline preflight, concurrent SQLite imports, stress benchmarks and explicit remaining security gates. The candidate is not a deployment or public release.
