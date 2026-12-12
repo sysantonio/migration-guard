@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync,lstatSync,existsSync,chmodSync } from 'node:fs';
+import { mkdirSync,lstatSync,chmodSync } from 'node:fs';
 import { dirname,resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { projectConfig,assess,need,LABEL } from './model.mjs';
@@ -8,7 +8,8 @@ function safeDatabase(path){
   const full=resolve(path),dir=dirname(full);
   mkdirSync(dir,{recursive:true,mode:0o700});
   need(!lstatSync(dir).isSymbolicLink(),'Database directory must not be a symlink');
-  if(existsSync(full)){const s=lstatSync(full);need(s.isFile()&&!s.isSymbolicLink(),'Database must be a regular file');}
+  try{const s=lstatSync(full);need(s.isFile()&&!s.isSymbolicLink(),'Database must be a regular file');}
+  catch(error){if(error.code!=='ENOENT')throw error;}
   return full;
 }
 const stringify=x=>JSON.stringify(x);
@@ -37,6 +38,7 @@ export class Store{
     const c=projectConfig(raw);
     const old=this.db.prepare('SELECT config FROM projects WHERE id=?').get(c.id);
     if(old){need(old.config===stringify(c),'Project exists with different config; choose a new project ID');return c;}
+    need(this.db.prepare('SELECT count(*) AS n FROM projects').get().n<200,'Workspace supports at most 200 projects');
     this.db.prepare('INSERT INTO projects(id,config,created_at) VALUES(?,?,?)').run(c.id,stringify(c),new Date().toISOString());
     return c;
   }
@@ -72,8 +74,7 @@ export class Store{
       .map(row=>({id:row.id,recordedAt:row.recorded_at,...JSON.parse(row.body)}));
   }
   isLatestForRevision(review){
-    const latest=this.db.prepare('SELECT id,body FROM reviews WHERE project_id=? AND commit_sha=? ORDER BY id DESC').all(review.project,review.commit)
-      .find(row=>{const r=JSON.parse(row.body);return r.pr===review.pr&&r.base===review.base;});
+    const latest=this.db.prepare("SELECT id FROM reviews WHERE project_id=? AND commit_sha=? AND json_extract(body,'$.pr') IS ? AND json_extract(body,'$.base') IS ? ORDER BY id DESC LIMIT 1").get(review.project,review.commit,review.pr,review.base);
     return latest?.id===review.id;
   }
   review(id){

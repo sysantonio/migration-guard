@@ -20,7 +20,7 @@ async function api(path){
 }
 function reset(){generation++;token='';projects=[];rows=[];selected='';el('token').value='';
  el('workspace').hidden=true;el('login').hidden=false;el('detail').hidden=true;
- for(const id of ['projects','stats','history','impact','review'])el(id).replaceChildren();}
+ for(const id of ['projects','stats','history','impact','review','trendQuery','trend'])el(id).replaceChildren();}
 function status(v){return make('span',v,'verdict '+v);}
 function stats(){
  const p=projects.find(x=>x.id===selected),latest=rows[0];
@@ -43,8 +43,19 @@ function showReview(r){
  }
  el('detail').hidden=false;el('detail').scrollIntoView({block:'nearest'});
 }
+function drawTrend(){
+ const select=el('trendQuery'),current=select.value;
+ const names=[...new Set(rows.flatMap(r=>r.queries.map(q=>q.name)))].sort();
+ select.replaceChildren(...names.map(name=>{const o=make('option',name);o.value=name;return o;}));
+ if(names.includes(current))select.value=current;
+ const points=rows.flatMap(r=>r.queries.filter(q=>q.name===select.value).map(q=>({r,q}))).slice(0,12).reverse();
+ const holder=el('trend');holder.replaceChildren();
+ if(!points.length){holder.append(make('p','No recorded workload history.'));return;}
+ const cap=Math.max(0.001,...points.map(p=>p.q.afterMs));
+ for(const {r,q} of points){const line=make('div',undefined,'trendRow'),m=make('meter');m.min=0;m.max=cap;m.value=q.afterMs;m.setAttribute('aria-label',r.commit.slice(0,12)+' '+fmt(q.afterMs)+' milliseconds');line.append(make('span',r.commit.slice(0,12),'meta'),m,make('span',fmt(q.afterMs)+' ms'));holder.append(line);}
+}
 function draw(){
- stats();const filter=el('filter').value;
+ stats();drawTrend();const filter=el('filter').value;
  const displayed=rows.filter(r=>!filter||r.verdict===filter);
  el('history').replaceChildren(...displayed.map(r=>{
   const tr=make('tr'),commit=make('button',r.commit.slice(0,12),'commit');commit.type='button';commit.title=r.commit;
@@ -82,6 +93,6 @@ async function refresh(){
 el('unlock').addEventListener('submit',async e=>{e.preventDefault();token=el('token').value;el('token').value='';
  try{await refresh();el('login').hidden=true;el('workspace').hidden=false;}catch(e){reset();message(e.message);}});
 el('projects').addEventListener('change',()=>{generation++;selected=el('projects').value;rows=[];el('detail').hidden=true;draw();load();});
-el('filter').addEventListener('change',draw);el('refresh').addEventListener('click',()=>refresh().catch(e=>message(e.message)));
+el('filter').addEventListener('change',draw);el('trendQuery').addEventListener('change',drawTrend);el('refresh').addEventListener('click',()=>refresh().catch(e=>message(e.message)));
 el('older').addEventListener('click',()=>load(true));el('closeDetail').addEventListener('click',()=>{el('detail').hidden=true;});
 el('lock').addEventListener('click',()=>{reset();message('Workspace locked.');});
