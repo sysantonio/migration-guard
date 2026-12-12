@@ -126,7 +126,9 @@ function measure(query, binary) {
     reasons.length === r.reasons.length && reasons.every(reason => r.reasons.includes(reason)));
   return { name, verdict: failed ? 'BLOCK' : 'PASS', beforeMs, afterMs,
     beforeSamples: before.length, afterSamples: after.length, scanChanges: r.scan_changes.length,
-    deltaReadBlocks: r.delta_read_blocks, deltaTempBlocks: r.delta_temp_blocks, reasons };
+    deltaReadBlocks: r.delta_read_blocks, deltaTempBlocks: r.delta_temp_blocks, reasons,
+    recommendations: Array.isArray(r.recommendations) ? r.recommendations.map(x => x.code).filter(x =>
+      ['repeat_capture','review_access_path','investigate_latency','capture_buffers','review_io','review_temp_io','review_estimates','review_tail'].includes(x)) : [] };
 }
 
 function review(input, binary) {

@@ -26,6 +26,31 @@ jobs:
           test "$status" -eq 1
           jq -e '.failed and any(.findings[]; .rule == "CTX002" and .level == "error")' "$RUNNER_TEMP/context.json"
 
+  dashboard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 24
+      - run: node --test dashboard/checks.mjs
+      - name: Test private workspace UI in Chrome
+        run: |
+          npm install --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.54.2
+          node dashboard/smoke.mjs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: sysantonio/slotproof
+          ref: 41440d60cc91383286cc46e1b8731286317e9b83
+          path: pilot-slotproof
+          persist-credentials: false
+      - name: Pilot installation on real SlotProof repository (ephemeral checkout)
+        run: |
+          node dashboard/pilot.mjs "$GITHUB_WORKSPACE/pilot-slotproof"
+
   action:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -90,7 +115,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: sysantonio/sql-time-machine
-          ref: 601871ee1b1c2750cf3e19c1002605a49227d56d
+          ref: 5e3e1d17e270fc56e542e155856308f81ccb7ac1
           path: engine
           persist-credentials: false
       - name: Build native and browser engines from one revision
@@ -147,7 +172,7 @@ jobs:
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [tests, action, staged-database-examples, combined]
+    needs: [tests, action, staged-database-examples, combined, dashboard]
     runs-on: ubuntu-latest
     timeout-minutes: 8
     permissions:
@@ -163,15 +188,15 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
-  publish-v040:
+  publish-v050:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [tests, action, staged-database-examples, combined, deploy]
+    needs: [tests, action, staged-database-examples, combined, dashboard, deploy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     concurrency:
-      group: migration-guard-release-v040
+      group: migration-guard-release-v050
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -183,10 +208,10 @@ jobs:
         run: |
           set -euo pipefail
           version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
-          if [ "$version" != "0.4.0" ] || gh release view v0.4.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if [ "$version" != "0.5.0" ] || gh release view v0.5.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             exit 0
           fi
-          tag=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v0.4.0 | cut -f1)
+          tag=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v0.5.0 | cut -f1)
           test -z "$tag" || test "$tag" = "$GITHUB_SHA"
-          gh release create v0.4.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Migration Guard v0.4.0" --notes-file RELEASE_NOTES_0.4.0.md
+          gh release create v0.5.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Migration Guard v0.5.0" --notes-file RELEASE_NOTES_0.5.0.md

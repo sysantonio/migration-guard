@@ -23,7 +23,7 @@ export function configuration({adapter,path,dialect,wrapped=false,failOn='warnin
   return validateConfig({version:1,adapter,path:safePath(path,true),dialect,wrapped,failOn,policy:POLICY});
 }
 export function workflow(ref) {
-  requireThat(/^[a-f0-9]{40}$/.test(ref)||ref==='v0.4.0','Pin a reviewed 40-character Action SHA or v0.4.0');
+  requireThat(/^[a-f0-9]{40}$/.test(ref)||['v0.4.0','v0.5.0'].includes(ref),'Pin a reviewed 40-character Action SHA or versioned release');
   return `name: SQL Change Review
 on: [pull_request]
 permissions:
@@ -36,6 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
+          ref: \${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: sysantonio/migration-guard/project@${ref}
         id: review
@@ -61,7 +62,7 @@ function directory(path) {
 }
 try {
   const {values}=parseArgs({options:{adapter:{type:'string'},path:{type:'string'},dialect:{type:'string'},
-    wrapped:{type:'boolean'},'fail-on':{type:'string'},'action-ref':{type:'string',default:'v0.4.0'},
+    wrapped:{type:'boolean'},'fail-on':{type:'string'},'action-ref':{type:'string',default:'v0.5.0'},
     'dry-run':{type:'boolean'},help:{type:'boolean'}}});
   if (values.help) console.log('node project/init.mjs --dialect postgres|mysql [--adapter sql|prisma|flyway|laravel|django] [--path DIRECTORY] [--wrapped] [--fail-on error|warning] [--action-ref SHA] [--dry-run]');
   else {

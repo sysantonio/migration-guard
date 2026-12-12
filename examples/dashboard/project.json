@@ -1,0 +1,16 @@
+{
+  "id": "demo",
+  "name": "Demo workspace",
+  "requireStatic": true,
+  "queries": [
+    {
+      "name": "order-total",
+      "critical": true,
+      "minSamples": 3,
+      "maxPercent": 20,
+      "minMs": 5,
+      "failOnScan": true,
+      "executionsPerDay": 20000
+    }
+  ]
+}

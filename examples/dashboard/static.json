@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "head": "1111111111111111111111111111111111111111",
+  "base": null,
+  "adapter": "sql",
+  "dialect": "postgres",
+  "files": 1,
+  "statements": 1,
+  "matched": 1,
+  "verdict": "PASS",
+  "failed": false,
+  "blocking": 0,
+  "waived": 0,
+  "unverified": 0,
+  "findings": [],
+  "policyIssues": [],
+  "incomplete": []
+}

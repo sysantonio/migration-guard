@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- Private multi-project SQLite workspace with durable, immutable commit/run evidence and browser dashboard.
+- Critical query budgets and missing-evidence gate; estimated impact uses an explicitly configured daily execution count.
+- GitHub App collector/publisher for exact PR head/base on a trusted local checkout.
+- Evidence-based engine recommendations and native/combined report ingestion without raw SQL or plans.
+- Real SlotProof onboarding pilot in an ephemeral CI checkout.
+
 ## 0.4.0
 
 - Generate project configuration, policy and read-only pull request workflow with one setup command.

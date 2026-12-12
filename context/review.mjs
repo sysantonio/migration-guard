@@ -185,7 +185,7 @@ export async function contextualReview(sql, snapshot, wrapped = false) {
       unsupported();
     }
   }
-  return { schemaVersion:1, toolVersion:'0.4.0', parserMajor:18,
+  return { schemaVersion:1, toolVersion:'0.5.0', parserMajor:18,
     statements:items.length, coveredKinds:[...covered].sort(),
     findings:[...lexical.findings,...context], contextFindings:context.length };
 }
