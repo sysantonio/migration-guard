@@ -64,3 +64,5 @@ An explicit algorithm is a deployment choice. The server may reject it. Even an 
 ### v0.3 candidate limits
 
 The tokenizer preserves nested expressions, but this is not a full AST or server parser. Trivial `WHERE TRUE` and `WHERE 1=1` predicates are blocked; other tautologies, arbitrary expressions, function side effects and runtime-generated SQL are not proven safe. Unsupported session settings and explicit `set_config` calls are rejected as incomplete, rather than assuming lexer modes. Use the supported default SQL modes; settings applied outside the input cannot be inferred. No database is connected to by the checker.
+
+MySQL multi-assignment `SET` commands are also rejected; a supported first setting must not conceal a later parser-mode change. Quoted direct PostgreSQL `"set_config"` calls require manual review, as do unquoted calls. These checks are deliberately conservative and cannot prove that a called routine leaves session settings unchanged.

@@ -21,10 +21,10 @@ test('unknown operations block by default and maintenance locks are classified',
 
 test('unsupported session changes fail closed without echoing supplied values', () => {
   for (const sql of ["SET standard_conforming_strings=off; SELECT 'x'", "RESET ALL",
-    "SELECT set_config('private_marker', 'off', false)", 'SET SESSION AUTHORIZATION app']) {
+    "SELECT set_config('private_marker', 'off', false)", 'SELECT pg_catalog."set_config"(\'private_marker\',\'off\',false)', 'SET SESSION AUTHORIZATION app']) {
     assert.throws(() => check(sql, 'postgres'), /session setting/);
   }
-  for (const sql of ["SET sql_mode='NO_BACKSLASH_ESCAPES'", "SET NAMES latin1", "SET @@SESSION.sql_mode='ANSI_QUOTES'"]) {
+  for (const sql of ["SET sql_mode='NO_BACKSLASH_ESCAPES'", "SET NAMES latin1", "SET @@SESSION.sql_mode='ANSI_QUOTES'", "SET lock_wait_timeout=1, sql_mode='NO_BACKSLASH_ESCAPES'"]) {
     assert.throws(() => check(sql, 'mysql'), /session setting/);
   }
   assert.deepEqual(rules("SET LOCAL lock_timeout='500ms'; RESET lock_timeout; SELECT 'set_config()'"), []);

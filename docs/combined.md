@@ -11,7 +11,7 @@ node bin/review.mjs examples/combined/review.json
 node bin/review.mjs --binary /opt/tools/sql-time-machine --json examples/combined/review.json
 ```
 
-The [synthetic change](../examples/combined/change.sql) proposes dropping an index. The [manifest](../examples/combined/review.json) blocks on warnings, so DDL002 blocks deployment. The before and after plans also fail independently. Median execution time rises from 4 to 85.5 ms, shared reads increase by 4,387 blocks and the representative scan switches from indexed to sequential. The expected exit is **1**. The sample illustrates the gate with one measurement per side. It cannot prove that the migration caused the change.
+The [synthetic change](../examples/combined/change.sql) proposes dropping an index. The [manifest](../examples/combined/review.json) blocks on warnings, so DDL002 blocks deployment. The before and after plans also fail independently. Median execution time rises from 4 to 85.5 ms, shared reads increase by 4,387 blocks and the observed scan switches from indexed to sequential. The expected exit is **1**. The sample illustrates the gate with one measurement per side. It cannot prove that the migration caused the change.
 
 ## Measure an isolated database change
 

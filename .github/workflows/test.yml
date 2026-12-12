@@ -82,7 +82,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: sysantonio/sql-time-machine
-          ref: 06fa29af8412a51b867ca317f9ba7833cd4946ba
+          ref: 01c43ccc9c1c182646ad0f4905fdd85eba47b64e
           path: engine
           persist-credentials: false
       - name: Build native and browser engines from one revision

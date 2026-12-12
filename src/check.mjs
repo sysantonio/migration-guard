@@ -28,15 +28,15 @@ const knownHeads = new Set([
 
 // We do not emulate server/session lexer modes. Reject explicit switches before
 // interpreting subsequent text, even when a policy would otherwise waive a rule.
-function checkSession(tokens) {
+function checkSession(tokens, pg) {
   function hasSetConfig(list) {
-    return list.some((t, i) => (t.text === 'SET_CONFIG' && list[i + 1]?.children) ||
+    return list.some((t, i) => ((t.text === 'SET_CONFIG' || t.sessionFunction) && list[i + 1]?.children) ||
       (t.children && hasSetConfig(t.children)));
   }
   const a = words(tokens);
   if (a[0] === 'SET' || a[0] === 'RESET') {
     const pos = ['LOCAL', 'SESSION'].includes(a[1]) ? 2 : 1;
-    if (!sessionSettings.has(a[pos]) ||
+    if ((!pg && a.includes(',')) || !sessionSettings.has(a[pos]) ||
       (a[pos] === 'TIME' && a[pos + 1] !== 'ZONE')) {
       throw Error('Line ' + tokens[0].line + ': unsupported session setting; review with the real dialect parser');
     }
@@ -217,7 +217,7 @@ export function check(sql, dialect, wrapped = false, identify) {
   sql = sql.replace(/\r\n?/g, '\n');
   for (const { tokens, start, end } of statements(sql, dialect)) {
     count++;
-    checkSession(tokens);
+    checkSession(tokens, pg);
     const a = words(tokens);
     const [head, second, third] = a;
     const before = findings.length;
