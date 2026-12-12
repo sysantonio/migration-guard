@@ -63,7 +63,7 @@ function useExample(key) {
 }
 
 for (const key of ['slow','fast','mysql']) el(key).onclick = () => useExample(key);
-el('reset').onclick = () => useExample('');
+el('clearForm').onclick = () => useExample('');
 el('noPlans').onclick = () => {
   clearPlans();
   if (sample) el('sql').value = '';

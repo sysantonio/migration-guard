@@ -59,11 +59,8 @@ try {
   const click = id => el(id).click();
 
   async function verdict(expected) {
-    await page.waitForFunction(wanted => {
-      const decision = document.getElementById('decision');
-      return decision.dataset.verdict === wanted && decision.getClientRects().length > 0 &&
-        !document.getElementById('download').disabled;
-    }, expected);
+    await page.locator('#decision[data-verdict="' + expected + '"]').waitFor({ state: 'visible' });
+    await page.locator('#download:enabled').waitFor();
     assert.equal(await el('notice').isVisible(), false, step);
   }
 
@@ -138,7 +135,7 @@ try {
     await exported('REVIEW');
 
     step = 'partial plan pair';
-    await click('reset');
+    await click('clearForm');
     assert.equal(await el('sql').inputValue(), '');
     assert.ok(await el('download').isDisabled());
     await el('sql').fill(migration);
@@ -181,7 +178,7 @@ try {
     await exported('PASS');
 
     step = 'final reset';
-    await click('reset');
+    await click('clearForm');
     assert.equal(await el('sql').inputValue(), '');
     for (const id of ['before', 'after', 'uploadSql']) {
       assert.equal(await el(id).evaluate(input => input.files.length), 0);

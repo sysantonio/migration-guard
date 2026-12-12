@@ -12,8 +12,8 @@ main,nav{width:min(1160px,92%);margin:auto}
 nav,.line,.switch,.big,.head,.acts,.links,footer,.brand,.tick,.examples{display:flex;align-items:center;gap:12px}
 nav{height:68px;gap:26px}
 .brand{font-size:18px;font-weight:750;letter-spacing:-.6px;margin-right:auto;white-space:nowrap}
-a,.clear,#reset,.upload{color:var(--green);font-weight:600;font-size:13px;text-decoration:none}
-a:hover,.clear:hover,#reset:hover,.upload:hover{text-decoration:underline}
+a,.clear,#clearForm,.upload{color:var(--green);font-weight:600;font-size:13px;text-decoration:none}
+a:hover,.clear:hover,#clearForm:hover,.upload:hover{text-decoration:underline}
 button,select,input,textarea{color:inherit;font:inherit}
 button,select,.upload,summary,input[type=file],input[type=checkbox],.pair label{cursor:pointer}
 button,select,input[type=number]{border:1px solid #c8d6cf;border-radius:8px;background:white;font-weight:600;padding:9px 15px;font-size:14px}
@@ -34,7 +34,7 @@ h1{font-weight:670;font-size:clamp(26px,3vw,36px);line-height:1.16;letter-spacin
 .card{background:white;border:1px solid var(--edge);border-radius:16px;padding:24px;box-shadow:0 2px 3px #20312804}
 .mono,textarea,pre,article button,h2>span:first-child{font-family:ui-monospace,"SFMono-Regular",Consolas,monospace}
 .mono{color:var(--sub);font-size:11.5px;font-weight:600;letter-spacing:1px;text-transform:uppercase}
-#reset,.clear,article button{background:none;border:none;padding:2px 0}
+#clearForm,.clear,article button{background:none;border:none;padding:2px 0}
 .examples{margin-top:10px;gap:4px;background:var(--faint);padding:4px;border-radius:10px}
 .examples button{flex:1;font-size:12.5px;padding:8px 2px;white-space:nowrap;border:1px solid transparent;background:none;color:var(--sub)}
 .examples button[aria-pressed=true]{background:white;border-color:var(--edge);color:var(--deep);box-shadow:0 1px 2px #10261612}
