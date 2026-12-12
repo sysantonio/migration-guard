@@ -17,6 +17,11 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: node --test
+      - name: Resolve pinned PostgreSQL grammar for candidate lockfile
+        run: |
+          npm install --prefix context --ignore-scripts --no-audit --no-fund
+          cat context/package-lock.json
+          node --test context/checks.mjs
 
   action:
     runs-on: ubuntu-latest
