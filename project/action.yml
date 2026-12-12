@@ -1,0 +1,14 @@
+name: SQL Change Review Project
+description: Review committed migrations and framework SQL sidecars using trusted base policy
+inputs:
+  base:
+    description: Full trusted target commit SHA
+    required: true
+outputs:
+  report:
+    description: Path to the projected JSON report
+  verdict:
+    description: PASS, BLOCK, SKIP or INCOMPLETE
+runs:
+  using: node24
+  main: action.mjs
