@@ -57,21 +57,23 @@ function resolveTable(state, raw) {
 
 function newColumn(def) {
   requireThat(validName(def?.colname), 'Unsupported column definition');
-  const constraints = (def.constraints ?? []).map(c => c.Constraint?.contype);
+  const defs = (def.constraints ?? []).map(c => c.Constraint).filter(Boolean);
+  const constraints = defs.map(c => c.contype);
+  const supplied = def.raw_default ?? defs.find(c => c.contype === 'CONSTR_DEFAULT')?.raw_expr;
   return {
     name: def.colname,
     nullable: !constraints.some(c => c === 'CONSTR_NOTNULL' || c === 'CONSTR_PRIMARY') && !def.is_not_null,
-    hasValue: Boolean(def.raw_default || def.identity || def.generated ||
-      constraints.some(c => ['CONSTR_DEFAULT','CONSTR_IDENTITY','CONSTR_GENERATED'].includes(c))),
+    hasValue: Boolean((supplied && !supplied.A_Const?.isnull) || def.identity || def.generated ||
+      constraints.some(c => ['CONSTR_IDENTITY','CONSTR_GENERATED'].includes(c))),
   };
 }
 
 // A snapshot is evidence supplied by the caller, not an actual catalog read.
 // Only supported transitions are modelled; uncertainty blocks completeness.
-export async function contextualReview(sql, snapshot) {
+export async function contextualReview(sql, snapshot, wrapped = false) {
   const state = validateSnapshot(snapshot);
   const items = await parseStatements(sql);
-  const lexical = check(sql, 'postgres');
+  const lexical = check(sql, 'postgres', wrapped);
   const context = [];
   const covered = new Set();
   for (const item of items) {
@@ -86,7 +88,8 @@ export async function contextualReview(sql, snapshot) {
       } else {
         const columns = new Map();
         for (const entry of node.tableElts ?? []) {
-          if (!entry.ColumnDef) continue;
+          if (entry.Constraint) continue;
+          if (!entry.ColumnDef) unsupported();
           const c = newColumn(entry.ColumnDef);
           columns.set(c.name, { name:c.name, nullable:c.nullable, nulls:0 });
         }

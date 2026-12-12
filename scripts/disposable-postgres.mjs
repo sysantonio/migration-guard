@@ -1,9 +1,10 @@
-// Internal synthetic fixture runner. Do not expose arbitrary SQL or shell input
-// to this helper. Docker is not a security boundary for hostile tenants.
+// Trusted local fixtures only. Callers must supply a constant shell script;
+// validated SQL is passed as stdin data, never interpolated into shell source.
+// Docker is not a security boundary for hostile tenants.
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
-export function runFixture(script, input = '') {
+export function runFixture(script, input = '', { redactErrors = false } = {}) {
   const name = 'sql-change-review-' + randomUUID();
   const bootstrap = `
     d=$(mktemp -d)
@@ -26,7 +27,8 @@ export function runFixture(script, input = '') {
     if (child.error || child.status !== 0) {
       // Fixtures are generated and contain no customer data. Preserve bounded
       // diagnostics for CI, not for untrusted or customer-supplied payloads.
-      throw Error('Disposable PostgreSQL fixture failed: ' +
+      throw Error(redactErrors ? 'Disposable PostgreSQL rehearsal failed (SQL error, timeout or resource limit)' :
+        'Disposable PostgreSQL fixture failed: ' +
         (child.error?.message || child.stderr?.slice(-2000) || 'nonzero exit'));
     }
     return child.stdout;

@@ -17,11 +17,14 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: node --test
-      - name: Resolve pinned PostgreSQL grammar for candidate lockfile
+      - name: Test pinned PostgreSQL grammar and contextual review
         run: |
-          npm install --prefix context --ignore-scripts --no-audit --no-fund
-          cat context/package-lock.json
+          npm ci --prefix context --ignore-scripts --no-audit --no-fund
           node --test context/checks.mjs
+          status=0
+          node context/cli.mjs --schema examples/postgres/snapshot.json examples/postgres/context-change.sql > "$RUNNER_TEMP/context.json" || status=$?
+          test "$status" -eq 1
+          jq -e '.failed and any(.findings[]; .rule == "CTX002" and .level == "error")' "$RUNNER_TEMP/context.json"
 
   action:
     runs-on: ubuntu-latest
@@ -118,6 +121,14 @@ jobs:
           node scripts/lock-rehearsal.mjs | tee "$RUNNER_TEMP/lock-rehearsal.md"
           cat "$RUNNER_TEMP/lock-rehearsal.md" >> "$GITHUB_STEP_SUMMARY"
         shell: bash
+      - name: Run trusted manifest against isolated PostgreSQL and capture catalog
+        run: |
+          npm ci --prefix context --ignore-scripts --no-audit --no-fund
+          status=0
+          node context/rehearse.mjs --binary "$GITHUB_WORKSPACE/engine/target/release/sql-time-machine" examples/rehearsal/review.json > "$RUNNER_TEMP/context-rehearsal.json" || status=$?
+          test "$status" -eq 1
+          jq -e '.verdict == "BLOCK" and .review.queries[0].beforeSamples == 3 and .review.queries[0].afterSamples == 3 and (.review.queries[0].reasons | index("scan_change")) and (.context.coveredKinds | index("DropStmt"))' "$RUNNER_TEMP/context-rehearsal.json"
+          jq . "$RUNNER_TEMP/context-rehearsal.json"
       - name: Build static site and exercise it in Chrome
         run: |
           cp web/{index.html,app.mjs,review.css} _site/

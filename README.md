@@ -113,3 +113,5 @@ The v0.3 candidate adds a real two-session [lock contention rehearsal](docs/comb
 ### PostgreSQL grammar and schema context (v0.3)
 
 Install the optional contextual checker in `context/` and run `node context/cli.mjs --schema examples/postgres/snapshot.json examples/postgres/context-change.sql`. It validates each statement using the PostgreSQL 18 native grammar compiled to WebAssembly, then checks a caller-supplied snapshot for known row/NULL counts and index dependencies. Unknown schema transitions fail incomplete. See `docs/context.md` for limits.
+
+**[Rehearse your reviewed PostgreSQL migration](docs/context.md#rehearse-your-own-reviewed-sql-postgresql-16)** using a local baseline, generated seed data and read-only workload files. The runner collects schema metadata and multiple real before/after plans in a fresh constrained Docker container; it never connects to a supplied database URL. Unsupported context is reported incomplete.

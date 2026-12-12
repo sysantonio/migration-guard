@@ -46,3 +46,13 @@ test('rehearsal workloads exclude writes, writable CTE and select into/locks', a
     assert.equal(readOnly((await parseStatements(sql))[0]),false,sql);
   }
 });
+
+test('explicit NULL default, removed index and wrapped concurrent index have accurate evidence', async () => {
+  const unsafe = await check('ALTER TABLE "Orders" ADD COLUMN required text DEFAULT NULL NOT NULL');
+  assert.ok(contextRules(unsafe).includes('CTX001'));
+  const replaced = await check('DROP INDEX by_id; CREATE INDEX new_id ON "Orders"(id)');
+  assert.ok(!contextRules(replaced).includes('CTX004'));
+  const wrapped = await contextualReview('CREATE INDEX CONCURRENTLY ix ON "Orders"(id)',snapshot(),true);
+  assert.ok(wrapped.findings.some(f => f.rule === 'PG002'));
+  await assert.rejects(check('CREATE TABLE other (LIKE "Orders" INCLUDING ALL)'),/cannot model/);
+});
