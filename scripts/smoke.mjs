@@ -97,6 +97,9 @@ try {
     assert.equal(await page.locator('html').getAttribute('lang'), 'es');
     assert.match(await el('msAfter').innerText(), /85,5/);
     assert.match(await el('findings').innerText(), /DDL002/);
+    assert.ok(await el('planTrees').locator('.treeNode').count() >= 2);
+    assert.match(await el('planTrees').innerText(), /Seq Scan/);
+    assert.doesNotMatch(await el('planTrees').innerText(), /orders|customer_id/i);
     ready = true;
 
     step = 'language and mobile report';

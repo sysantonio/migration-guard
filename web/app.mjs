@@ -166,7 +166,7 @@ async function run() {
     if (!statements && !comparison) throw Error(t('Añade SQL o dos grupos de planes.', 'Add SQL or two sets of plans.'));
     const failed = comparison?.failed || findings.some(f => strict || f.level === 'error');
     const verdict = failed ? 'BLOCK' : findings.length ? 'REVIEW' : 'PASS';
-    current = { schemaVersion:1, version:'0.3.0', example:sample || null, verdict, dialect,
+    current = { schemaVersion:1, version:'0.4.0', example:sample || null, verdict, dialect,
       migration:statements ? { statements, wrapped, strict, findings } : null, comparison };
     render();
   } catch (error) {
@@ -234,6 +234,40 @@ function drawMetrics(c) {
   if (Math.min(a.samples,b.samples) < 3) tips.push(t('Muestra pequeña. Repite la medición con una carga comparable.', 'Small sample. Repeat under comparable load.'));
   if (sample === 'fast') tips.push(t('Este ejemplo reutiliza el mismo plan en ambos lados.', 'This example reuses the same plan on both sides.'));
   set('evidence', tips.join(' '));
+  drawTrees(a.plan,b.plan);
+}
+
+// Visualize representative plan topology using safe engine-projected labels.
+function drawTrees(before,after) {
+  const holder=el('planTrees');
+  holder.replaceChildren();
+  for(const [side,plan] of [[t('Antes','Before'),before],[t('Después','After'),after]]) {
+    const section=document.createElement('section');
+    section.className='treeSide';
+    section.append(make('h3',side));
+    const nodes=Array.isArray(plan?.tree)?plan.tree:[];
+    if(!nodes.length) {
+      section.append(make('p',t('Sin árbol disponible.','No tree available.')));
+    } else {
+      const root=document.createElement('ul');
+      root.className='planTree';
+      const parents=new Map();
+      for(const node of nodes.slice(0,128)) {
+        const li=document.createElement('li');
+        const card=document.createElement('div');card.className='treeNode';
+        card.append(make('strong',node.kind));
+        if(node.loops===0)card.append(make('small',t('No ejecutado','Not executed')));
+        else card.append(make('small',t('Filas estimadas / reales','Estimated / actual rows')+' '+fmt(node.estimated_rows)+' / '+fmt(node.actual_rows)));
+        if(node.kind==='Seq Scan'||node.kind==='Parallel Seq Scan')card.classList.add('sequential');
+        li.append(card);
+        const child=document.createElement('ul');li.append(child);
+        (parents.get(node.parent)??root).append(li);parents.set(node.id,child);
+      }
+      section.append(root);
+      if(plan.tree_truncated)section.append(make('p',t('Visualización limitada a 128 nodos; análisis completo.','Display limited to 128 nodes; full analysis retained.')));
+    }
+    holder.append(section);
+  }
 }
 
 function selectLine(line) {

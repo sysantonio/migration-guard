@@ -90,7 +90,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: sysantonio/sql-time-machine
-          ref: 7bb6a36d4c125b5b17fdabb4457c687fb8678359
+          ref: 601871ee1b1c2750cf3e19c1002605a49227d56d
           path: engine
           persist-credentials: false
       - name: Build native and browser engines from one revision
@@ -105,7 +105,7 @@ jobs:
       - name: Check the combined gate with the native executable
         run: |
           export STM_BINARY="$GITHUB_WORKSPACE/engine/target/release/sql-time-machine"
-          node --test test/review.test.mjs
+          node --test test/review.test.mjs test/history-mcp.test.mjs
           status=0
           node bin/review.mjs --binary "$STM_BINARY" --json examples/combined/review.json > "$RUNNER_TEMP/report.json" || status=$?
           test "$status" -eq 1
@@ -163,7 +163,7 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
 
-  publish-v030:
+  publish-v040:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [tests, action, staged-database-examples, combined, deploy]
     runs-on: ubuntu-latest
@@ -171,7 +171,7 @@ jobs:
     permissions:
       contents: write
     concurrency:
-      group: migration-guard-release-v030
+      group: migration-guard-release-v040
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -183,10 +183,10 @@ jobs:
         run: |
           set -euo pipefail
           version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
-          if [ "$version" != "0.3.0" ] || gh release view v0.3.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if [ "$version" != "0.4.0" ] || gh release view v0.4.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             exit 0
           fi
-          tag=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v0.3.0 | cut -f1)
+          tag=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v0.4.0 | cut -f1)
           test -z "$tag" || test "$tag" = "$GITHUB_SHA"
-          gh release create v0.3.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Migration Guard v0.3.0" --notes-file RELEASE_NOTES_0.3.0.md
+          gh release create v0.4.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Migration Guard v0.4.0" --notes-file RELEASE_NOTES_0.4.0.md
