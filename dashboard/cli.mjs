@@ -41,13 +41,15 @@ try{
     }else if(command==='list')result=values.project?store.reviews(values.project):store.projects();
     else if(command==='github-publish'){
       const review=store.review(Number(values.review));
+      need(store.isLatestForRevision(review),'A newer review exists for this PR revision');
       result=await publishCheck(store.project(review.project),review);
     }else if(command==='serve'){
       const port=Number(values.port);need(Number.isInteger(port)&&port>=1024&&port<=65535,'Invalid port');
-      const server=createDashboard(store,process.env.SCR_ADMIN_TOKEN);
+      const connection=store;
+      const server=createDashboard(connection,process.env.SCR_ADMIN_TOKEN);
       server.listen(port,'127.0.0.1',()=>console.log('Private dashboard: http://127.0.0.1:'+port));
-      server.on('error',()=>{console.error('Dashboard could not bind local port');process.exitCode=2;store.close();});
-      for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>{store.close();process.exitCode=0;}));
+      server.on('error',()=>{console.error('Dashboard could not bind local port');process.exitCode=2;connection.close();});
+      for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(()=>{connection.close();process.exitCode=0;}));
       store=undefined; // server owns connection
     }else throw Error('Unknown command');
     if(result!==undefined)console.log(JSON.stringify(result,null,2));

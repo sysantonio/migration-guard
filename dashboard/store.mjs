@@ -71,6 +71,11 @@ export class Store{
     return this.db.prepare('SELECT id,recorded_at,body FROM reviews WHERE project_id=? AND id<? ORDER BY id DESC LIMIT ?').all(id,before,limit)
       .map(row=>({id:row.id,recordedAt:row.recorded_at,...JSON.parse(row.body)}));
   }
+  isLatestForRevision(review){
+    const latest=this.db.prepare('SELECT id,body FROM reviews WHERE project_id=? AND commit_sha=? ORDER BY id DESC').all(review.project,review.commit)
+      .find(row=>{const r=JSON.parse(row.body);return r.pr===review.pr&&r.base===review.base;});
+    return latest?.id===review.id;
+  }
   review(id){
     need(Number.isSafeInteger(id)&&id>0,'Invalid review ID');
     const row=this.db.prepare('SELECT id,recorded_at,body FROM reviews WHERE id=?').get(id);

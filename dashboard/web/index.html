@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL Change Review · Workspace</title><link rel="stylesheet" href="/style.css"></head>
+<body><header><div><span class="eyebrow">SQL CHANGE REVIEW / 0.5</span><h1>Database release workspace</h1><p>Private, local evidence from every reviewed change.</p></div><span class="local">LOCAL · READ ONLY</span></header>
+<main><section id="login" class="panel"><h2>Unlock workspace</h2><p>The operator token stays in this tab's memory. It is not stored in the browser or sent to external services.</p><form id="unlock"><label for="token">Workspace token</label><div class="inline"><input id="token" type="password" autocomplete="off" required minlength="32"><button>Unlock</button></div></form></section>
+<p id="message" role="status"></p><section id="workspace" hidden>
+<div class="toolbar"><label>Project <select id="projects"></select></label><button id="refresh" class="secondary">Refresh</button><button id="lock" class="secondary">Lock</button></div>
+<div class="stats" id="stats"></div>
+<div class="layout"><section class="panel"><div class="panelhead"><div><h2>Review history</h2><p>Newest collected evidence first. Select a row for details.</p></div><label>Verdict <select id="filter"><option value="">All</option><option>PASS</option><option>BLOCK</option><option>INCOMPLETE</option><option>SKIP</option></select></label></div>
+<div class="tablewrap"><table><thead><tr><th>Commit</th><th>Verdict</th><th>Queries</th><th>Recorded</th></tr></thead><tbody id="history"></tbody></table></div><button id="older" class="secondary">Load older reviews</button></section>
+<section class="panel"><h2>Critical workload impact</h2><p>Latest review · estimated extra execution time uses configured daily volume, not production telemetry.</p><div id="impact"></div></section></div>
+<section class="panel" id="detail" hidden><div class="panelhead"><h2>Review evidence</h2><button class="secondary" id="closeDetail">Close</button></div><div id="review"></div></section></section>
+</main><footer>No raw SQL, schema names or original plans are stored by this dashboard. Verify capture provenance before trusting a gate.</footer><script type="module" src="/app.mjs"></script></body></html>
