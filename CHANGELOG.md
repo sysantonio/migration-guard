@@ -1,0 +1,19 @@
+# Changelog
+
+## 0.2.0
+
+### Review SQL and query impact together
+
+- Try the [English and Spanish browser demo](https://sysantonio.github.io/migration-guard/). Check SQL locally, compare saved PostgreSQL plans with WebAssembly, print the results or export redacted JSON.
+- Run [combined CI checks](docs/combined.md) with SQL Time Machine. A release must satisfy the SQL checks and each named query's measurement budget. Incomplete comparisons exit 2.
+
+### Set a team policy
+
+- Apply [severity overrides and expiring exceptions](docs/policy.md) with `--policy` or the Action's `policy` input. Fingerprints distinguish repeated findings and survive line shifts.
+- Export SARIF 2.1.0 with `--sarif`. JSON and Action outputs distinguish blocking findings, waived findings and policy issues.
+
+### Review behavior to check when upgrading
+
+- The [18 SQL rules](docs/rules.md) include PG007 for selected per-row defaults and MY005 for partition changes. DML001 checks ordinary writable CTEs separately from the outer statement. Standalone MySQL index operations receive algorithm and lock checks.
+- `--base` reads committed HEAD blobs relative to the merge base. Fetch the necessary history in CI. Omit `--base` to scan local edits.
+- Expired exceptions block both review modes. Unmatched active exceptions block full scans and are reported as unverified in changed-only scans. Schedule a full scan for each policy scope.

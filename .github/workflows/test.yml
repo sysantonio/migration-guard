@@ -10,10 +10,10 @@ jobs:
       matrix:
         node: [22, 24]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: ${{ matrix.node }}
       - run: node --test
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - uses: ./
@@ -56,7 +56,7 @@ jobs:
           --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci-only"
           --health-interval 3s --health-timeout 4s --health-retries 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Check staged SQL against disposable databases
@@ -68,3 +68,70 @@ jobs:
           docker exec -i "$PG" psql -U postgres -v ON_ERROR_STOP=1 < examples/postgres/staged.sql
           docker exec "$MY" mysql -uroot -pci-only guard -e 'CREATE TABLE orders (customer_id INT, total_cents INT) ENGINE=InnoDB'
           docker exec -i "$MY" mysql -uroot -pci-only guard < examples/mysql/staged.sql
+
+  combined:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: sysantonio/sql-time-machine
+          ref: cadcd4df47cb8b0ed9bfe630da700fc6164dbcb9
+          path: engine
+          persist-credentials: false
+      - name: Build native and browser engines from one revision
+        working-directory: engine
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --locked --release
+          cargo build --locked --release --lib --target wasm32-unknown-unknown
+          cargo vendor --locked "$RUNNER_TEMP/vendor" > /dev/null
+          mkdir -p ../_site/src
+          python3 scripts/notices.py "$RUNNER_TEMP/vendor" ../_site/THIRD_PARTY.txt
+      - name: Check the combined gate with the native executable
+        run: |
+          export STM_BINARY="$GITHUB_WORKSPACE/engine/target/release/sql-time-machine"
+          node --test test/review.test.mjs
+          status=0
+          node bin/review.mjs --binary "$STM_BINARY" --json examples/combined/review.json > "$RUNNER_TEMP/report.json" || status=$?
+          test "$status" -eq 1
+          jq -e '.failed and .verdict == "BLOCK"' "$RUNNER_TEMP/report.json"
+      - name: Build static site and exercise it in Chrome
+        run: |
+          cp web/{index.html,app.mjs,review.css} _site/
+          cp src/{lexer,check}.mjs _site/src/
+          cp engine/web/compare.mjs engine/target/wasm32-unknown-unknown/release/sql_time_machine.wasm _site/
+          cp examples/combined/{before,after}.json _site/
+          npm install --ignore-scripts --no-save --no-audit --no-fund playwright-core@1.54.2
+          python3 -m http.server 8991 --bind 127.0.0.1 --directory _site &
+          trap 'kill $!' EXIT
+          curl --fail --retry 5 --retry-connrefused http://127.0.0.1:8991/ -o /dev/null
+          node scripts/smoke.mjs
+      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [tests, action, staged-database-examples, combined]
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

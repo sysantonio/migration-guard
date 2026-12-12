@@ -1,26 +1,33 @@
-// Retain only unquoted keywords, punctuation and line numbers at statement level.
+// Keep parenthesized groups as separate token lists so inner clauses cannot
+// change the interpretation of outer statements.
 // Quoted identifiers, literals and parenthesized expressions never become keywords.
 export function* statements(sql, dialect) {
   if (!['postgres', 'mysql'].includes(dialect)) throw Error('Unknown dialect');
   const pg = dialect === 'postgres';
   const word = /[\p{L}\p{N}_$]+/uy;
-  const dollar = /\$(?:[A-Za-z_][A-Za-z_0-9]*)?\$/y;
+  const dollar = /\$(?:[\p{L}_][\p{L}\p{N}_]*)?\$/uy;
   const whitespace = /\s+/uy;
-  sql = sql.replace(/\r\n?/g, '\n');
   if (sql.includes('\0')) throw Error('NUL byte in migration');
-  let i = 0, line = 1, depth = 0, tokens = [];
+  let i = 0, line = 1, start = 0, size = 0, tokens = [];
+  const parents = [];
   const fail = message => { throw Error('Line ' + line + ': ' + message); };
   function skip(end) {
     for (; i < end; i++) if (sql[i] === '\n') line++;
   }
-  function add(text) {
-    if (depth) return;
-    if (tokens.length >= 50000) fail('Statement exceeds 50,000 top-level tokens');
-    tokens.push({ text, line });
+  function add(text, children) {
+    if (size === 0) start = i;
+    if (++size > 50000) fail('Statement exceeds 50,000 tokens');
+    tokens.push({ text, line, children });
   }
-  function quote(char, escapes) {
+  function complete(end) {
+    const result = { tokens, start, end };
+    tokens = [];
+    size = 0;
+    return result;
+  }
+  function quote(char, escapes, prefix = 0) {
     add(char === "'" ? '<value>' : '<name>');
-    let j = i + 1;
+    let j = i + 1 + prefix;
     for (; j < sql.length; j++) {
       if (escapes && sql[j] === '\\') j++;
       else if (sql[j] === char) {
@@ -52,7 +59,7 @@ export function* statements(sql, dialect) {
       continue;
     }
     if (pg && (ch === 'E' || ch === 'e') && sql[i + 1] === "'") {
-      i++; quote("'", true); continue;
+      quote("'", true, 1); continue;
     }
     if (ch === "'" || ch === '"' || (!pg && ch === '`')) {
       quote(ch, !pg && ch !== '`'); continue;
@@ -68,21 +75,29 @@ export function* statements(sql, dialect) {
         continue;
       }
     }
-    if (ch === '(') { add('()'); depth++; i++; continue; }
+    if (ch === '(') {
+      if (parents.length >= 128) fail('Parentheses nested beyond 128 levels');
+      const children = [];
+      add('()', children);
+      parents.push(tokens);
+      tokens = children;
+      i++;
+      continue;
+    }
     if (ch === ')') {
-      if (!depth) fail('Unexpected closing parenthesis');
-      depth--; i++; continue;
+      if (!parents.length) fail('Unexpected closing parenthesis');
+      tokens = parents.pop(); i++; continue;
     }
     if (ch === ';') {
-      if (depth) fail('Semicolon inside expression');
-      if (tokens.length) yield tokens;
-      tokens = []; i++; continue;
+      if (parents.length) fail('Semicolon inside expression');
+      if (tokens.length) yield complete(i + 1);
+      i++; continue;
     }
     word.lastIndex = i;
     const match = word.exec(sql);
     if (match) {
       const upper = match[0].toUpperCase();
-      if (!tokens.length && upper === 'DELIMITER') fail('DELIMITER is not supported');
+      if (!size && upper === 'DELIMITER') fail('DELIMITER is not supported');
       add(upper);
       i = word.lastIndex;
     } else {
@@ -91,6 +106,6 @@ export function* statements(sql, dialect) {
       i++;
     }
   }
-  if (depth) fail('Unclosed parentheses');
-  if (tokens.length) yield tokens;
+  if (parents.length) fail('Unclosed parentheses');
+  if (tokens.length) yield complete(sql.trimEnd().length);
 }

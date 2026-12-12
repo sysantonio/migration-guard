@@ -1,12 +1,18 @@
 # Migration Guard
 
-**Review SQL migrations in a pull request before they reach a database.** Catch dropped columns, changes that can block writers and index operations that conflict with transaction wrappers. Each finding points to a file and line, with a suggested next step.
+Review PostgreSQL and MySQL migrations before deployment. Flag destructive changes, writes without a filter and operations that conflict with the migration runner's transaction settings. Each finding includes a line number, a rule ID and a suggested next step.
 
-Runs as a GitHub Action or a local Node.js CLI. No package installation, database credentials or SQL execution.
+**[Try the browser demo](https://sysantonio.github.io/migration-guard/)** · [18 SQL rules](docs/rules.md) · [Policy and exceptions](docs/policy.md) · [Query performance checks](docs/combined.md) · [Changelog](CHANGELOG.md)
 
-## Try it locally
+## See why a change gets blocked
 
-Use Node.js 22+ from the root of the repository containing your SQL. The migration path must be inside the working directory.
+Open the demo in English or Spanish and choose **Index removed**. In the synthetic example, a lookup jumps from **4 ms to 85.5 ms** and switches to a sequential scan. Compare it with **Index retained**, or try **MySQL copy** to see why a schema change can interrupt writes.
+
+The browser checks SQL locally and uses WebAssembly to compare saved PostgreSQL plans. You can check SQL alone for either dialect. Print the report or export redacted JSON. Measurements can still be sensitive. The browser uses built-in rules. Use the CLI or GitHub Action to enforce a repository policy.
+
+## Run locally
+
+The standalone SQL checker needs **Node.js 22+** and has no runtime package dependencies. It reads files without connecting to a database or executing the SQL.
 
 ```sh
 git clone https://github.com/sysantonio/migration-guard.git
@@ -14,24 +20,23 @@ cd migration-guard
 node cli.mjs --dialect postgres examples/postgres/unsafe.sql
 ```
 
-The example returns **1** and flags two independent problems.
+The [example](examples/postgres/unsafe.sql) deliberately exits **1** with two findings.
 
-| Line | Rule | Review |
+| Line | Rule | What to change |
 | ---: | --- | --- |
-| 2 | DDL001 | The old application may still read the column that is being dropped. |
-| 3 | PG002 | The concurrent index build is inside a transaction. |
+| 2 | DDL001 | Retire readers of the old column and verify recovery before dropping it. |
+| 3 | PG002 | Move the concurrent index build outside the transaction and check whether the runner adds its own wrapper. |
 
-Try the [staged PostgreSQL migration](examples/postgres/staged.sql) and [MySQL example](examples/mysql/staged.sql). These illustrate a first rollout that keeps existing data. The obsolete column would need a separate retirement plan.
+Try a staged rollout that keeps the old column available. Both checks below should exit **0**.
 
 ```sh
 node cli.mjs --dialect postgres --fail-on warning examples/postgres/staged.sql
 node cli.mjs --dialect mysql --json examples/mysql/staged.sql
-node --test
 ```
 
-## Check only changed migrations
+## Review migrations in a pull request
 
-Place this workflow in the repository that owns your migrations. Adjust the dialect and path. Use a reviewed commit SHA in place of `main` for a fixed version.
+Save this workflow as `.github/workflows/migrations.yml` in the repository that owns the SQL. Adjust the path, dialect and transaction wrapper. For production, pin both actions to full reviewed commit SHAs.
 
 ```yaml
 name: Review migrations
@@ -46,7 +51,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: sysantonio/migration-guard@main
+      - uses: sysantonio/migration-guard@v0.2.0
         with:
           path: db/migrations
           dialect: postgres
@@ -55,42 +60,44 @@ jobs:
           wrapped: 'false'
 ```
 
-The action annotates files, adds a job summary and exposes `files` and `findings` counts. The display is limited to 50 findings. The exit code considers all findings. Make the job a required check if merges should depend on it.
+With `base`, the checker reads whole changed files from committed HEAD relative to the merge base. Uncommitted edits and deletions are excluded. Omit `base` for a full working-tree review. The [Action](action.yml) shows up to 50 annotations, prioritizing policy issues and blocking findings. Every result contributes to the decision.
 
-| Action input | CLI equivalent | Behavior |
+| Action input | CLI equivalent | Effect |
 | --- | --- | --- |
-| `path` | Positional argument | One UTF-8 SQL file or a recursive directory |
-| `dialect` | `--dialect` | `postgres` or `mysql` |
-| `base` | `--base SHA` | Compare that commit with HEAD. Scan entire files added, copied, modified or renamed. |
-| `wrapped` | `--wrapped` | Model a runner that wraps each file in a transaction |
-| `fail-on` | `--fail-on` | `error` by default. Use `warning` to block on every finding. |
+| `path` | Positional path | Scan one UTF-8 SQL file or a directory recursively. |
+| `dialect` | `--dialect` | Select `postgres` or `mysql`. |
+| `base` | `--base SHA` | Review committed changes. Requires Git history. |
+| `wrapped` | `--wrapped` | Model a transaction around each file. |
+| `fail-on` | `--fail-on` | Block errors by default. Use `warning` to include warnings. |
+| `policy` | `--policy FILE` | Apply reviewed severity overrides and time-limited exceptions. |
 
-Without a base, all matching files are scanned and an empty selection is an error. With a base, an empty change set is a successful skip. Run on a clean checkout. The diff selects tracked file names and the analyzer reads their working tree contents. Deletions and uncommitted additions are outside this mode.
+Keep policy approvals independent of the proposed SQL. Each exception targets a finding fingerprint and records an owner, reason and expiry. A full review catches stale approvals. See the [policy guide](docs/policy.md) for examples and Action outputs.
 
-The CLI also supports `--json`. Exit **0** means within policy, **1** means blocked and **2** means the review was incomplete. Missing history, symlinks, invalid UTF-8 or unsupported lexical input stop the run. Files are limited to 4 MiB each and 32 MiB in total.
+### Collect reports
 
-## Checks
+```sh
+node cli.mjs --dialect postgres --json examples/postgres/staged.sql
+node cli.mjs --dialect postgres --sarif examples/postgres/staged.sql > review.sarif
+```
 
-| Rule | Level | Signal |
-| --- | --- | --- |
-| DDL001 | Error | Drops of data-bearing objects and truncations, including MySQL partitions |
-| DDL002–004 | Warning | Removing indexes or constraints, renames, required columns without defaults |
-| DML001 | Error | UPDATE or DELETE without an outer WHERE |
-| PG001 | Warning | Regular index build |
-| PG002 | Error | Transaction-incompatible concurrent index operations and selected REINDEX forms |
-| PG003–006 | Warning | Type changes, SET NOT NULL, immediate validation of checks or foreign keys, new unique or primary key indexes |
-| MY001 | Error | Explicit table copy |
-| MY002–003 | Warning | Restrictive locks or no explicit online algorithm |
-| MY004 | Error | Common implicitly committing DDL in a transaction |
-| SQL001 | Warning | Manual review of procedural SQL, CTEs and unfamiliar ALTER clauses |
+Choose JSON or SARIF 2.1.0 and preserve the process exit status. **0** means within policy or a clean changed-only skip. **1** means blocked. **2** means incomplete, for example because a file is unreadable or Git history is missing.
 
-## Boundaries
+## Check query performance too
 
-The [lexer](src/lexer.mjs) tracks comments, quotes, top-level clauses and line numbers. The [rules](src/check.mjs) analyze each file independently. This is a focused policy checker. A pass cannot establish SQL validity, runtime, table size, online DDL support or compatibility with an application.
+For PostgreSQL, install a compatible [SQL Time Machine release](https://github.com/sysantonio/sql-time-machine/releases) on PATH. Run the [combined check](docs/combined.md) to evaluate the migration and previously captured plans in one CI step.
 
-- Use plain forward migrations with the default dialect quoting rules. Separate framework up/down sections before scanning. SQL embedded in PHP or templates needs to be rendered first.
-- Nested operations, stored procedures, dynamic SQL and transaction boundaries outside the file need human review. A WHERE condition can still match every row. A CTE containing a destructive write can yield only a manual review warning. Use strict mode on unfamiliar files.
-- A PostgreSQL transactional runner needs `wrapped` enabled. For MySQL, verify engine, version and DDL support before specifying an algorithm. A supported algorithm can still take metadata locks.
-- The [integration job](.github/workflows/test.yml) runs the action itself and applies only the staged examples to disposable PostgreSQL 16 and MySQL 8.4 containers.
+```sh
+node bin/review.mjs --json examples/combined/review.json
+```
+
+This example deliberately exits **1**. The migration removes an index, and the saved plans exceed timing and read budgets independently. A plan comparison alone cannot prove causation.
+
+## Scope and verification
+
+Review plain forward SQL with the default dialect quoting rules. Files must be inside the working directory, up to 4 MiB each and 32 MiB per scan. Render templates first and separate rollback scripts. The [rule catalog](docs/rules.md) covers supported statements and limits, including writable CTEs, volatile defaults and MySQL partition changes.
+
+A pass cannot establish SQL validity, lock duration or application compatibility. A `WHERE` clause can still match every row. Rehearse important changes with representative data.
+
+Run `node --test` for the local suite. The [integration workflow](.github/workflows/test.yml) exercises the Action and applies the staged examples to disposable PostgreSQL 16 and MySQL 8.4 databases.
 
 Engine references include PostgreSQL [index operations](https://www.postgresql.org/docs/current/sql-createindex.html) and [constraints](https://www.postgresql.org/docs/current/sql-altertable.html), plus MySQL [DDL algorithms](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html) and [implicit commits](https://dev.mysql.com/doc/refman/8.4/en/implicit-commit.html).

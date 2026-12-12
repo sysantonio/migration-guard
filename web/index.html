@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Check migrations and compare saved PostgreSQL plans in your browser. Local by design, with a shareable redacted report.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="review.css">
+  <title>SQL Change Review · Migration Guard + SQL Time Machine</title>
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+  <header><nav>
+    <div class="brand"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#193e37"/><path fill="none" stroke="#c7f3ac" stroke-width="2.25" d="m6 11 10-5 10 5-10 5zM6 16l10 5 10-5M6 21l10 5 10-5"/></svg>SQL Change Review</div>
+    <a class="repo" href="https://github.com/sysantonio/migration-guard">Migration Guard ↗</a>
+    <a class="repo" href="https://github.com/sysantonio/sql-time-machine">SQL Time Machine ↗</a>
+    <button type="button" id="language">EN</button>
+  </nav></header>
+  <main>
+    <div class="head">
+      <div><h1 data-en="Review a database change">Revisa un cambio de base de datos</h1>
+        <p data-en="Check SQL and compare query plans. Files stay in this tab.">Analiza el SQL y compara planes de consulta. Los archivos se procesan en esta pestaña.</p>
+      </div>
+      <div class="acts"><button id="print" data-en="Print" disabled>Imprimir</button><button id="download" disabled data-en="Export JSON ↓">Exportar JSON ↓</button></div>
+    </div>
+    <noscript>JavaScript is required. All analysis runs locally.</noscript>
+    <div class="grid">
+      <form novalidate id="form" class="card">
+        <div class="switch"><span id="kind" class="mono"></span><button type="button" id="reset" data-en="Clear">Limpiar</button></div>
+        <div class="examples">
+          <button type="button" id="slow" data-en="Index removed">Sin índice</button>
+          <button type="button" id="fast" data-en="Index retained">Con índice</button>
+          <button type="button" id="mysql" data-en="MySQL copy">Copia MySQL</button>
+        </div>
+        <section>
+          <div class="line"><h2><span>01</span> <label for="sql" data-en="Migration">Migración</label></h2>
+            <select id="dialect" aria-label="SQL"><option value="postgres">PostgreSQL</option><option value="mysql">MySQL</option></select>
+          </div>
+          <textarea id="sql" placeholder="ALTER TABLE …" maxlength="262144" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="line low"><label class="upload"><input type="file" id="uploadSql" accept=".sql,text/plain"><span data-en="Open .sql">Abrir .sql</span></label><label class="tick"><input type="checkbox" id="wrapped"><span data-en="Transaction wrapper">Con transacción</span></label></div>
+        </section>
+        <section>
+          <h2><span>02</span> <span data-en="Query plans">Planes de consulta</span></h2>
+          <div id="planInputs">
+            <p class="muted" data-en="Choose one EXPLAIN ANALYZE JSON file per run, up to 30 per side and 3 MiB total.">Elige un JSON de EXPLAIN ANALYZE por ejecución. Hasta 30 por lado y 3 MiB en total.</p>
+            <div class="pair" id="files">
+              <label><b data-en="Before">Antes</b><input id="before" type="file" accept=".json,application/json" multiple><span id="beforeCount"></span></label>
+              <label><b data-en="After">Después</b><input id="after" type="file" accept=".json,application/json" multiple><span id="afterCount"></span></label>
+            </div>
+            <button class="clear" id="noPlans" type="button" data-en="Remove plans">Quitar planes</button>
+          </div>
+          <p id="mysqlHint" class="muted" hidden data-en="MySQL supports SQL checks only. The plan comparison requires PostgreSQL.">MySQL admite la revisión de SQL. La comparación de planes requiere PostgreSQL.</p>
+        </section>
+        <details id="limits">
+          <summary data-en="Thresholds and review criteria">Umbrales y criterios de revisión</summary>
+          <label class="tick"><input id="strict" type="checkbox"><span data-en="Block on SQL warnings too">Bloquear también los avisos SQL</span></label>
+          <div id="planOptions">
+            <div class="pair numeric">
+              <label><span data-en="Slowdown (%)">Aumento (%)</span><input type="number" min="0" max="100000" step="any" id="relative" value="20" required></label>
+              <label><span data-en="Slowdown (ms)">Aumento (ms)</span><input type="number" min="0" step="any" max="86400000" id="absolute" value="5" required></label>
+              <label><span data-en="Extra reads">Lecturas extra</span><input id="reads" type="number" min="0" max="1000000000" value="1000"></label>
+              <label><span data-en="Extra temp writes">Escrituras temp. extra</span><input id="writes" type="number" min="0" max="1000000000" placeholder="—"></label>
+              <label><span data-en="Min. runs per side">Mínimo por lado</span><input id="min" type="number" min="1" max="30" required value="1"></label>
+            </div>
+            <label class="tick"><input id="scan" type="checkbox" checked><span data-en="Block on a switch to a sequential scan">Bloquear si pasa a lectura secuencial</span></label>
+            <p class="muted" data-en="Timing must exceed both limits. Block limits act independently. Clear a block field to disable it.">El tiempo debe superar ambos umbrales. Cada límite de bloques es independiente. Déjalo vacío para desactivarlo.</p>
+          </div>
+        </details>
+        <button type="submit" class="primary" id="run" data-en="Review change →">Revisar cambio →</button>
+      </form>
+      <div id="output">
+        <div class="card" id="notice" role="status">Cargando motores locales…</div>
+        <div id="report" hidden>
+          <div id="decision" class="card" aria-live="polite">
+            <div class="line"><span class="status" id="status"></span><small id="source" class="mono"></small></div>
+            <h2 id="headline"></h2><p id="explain"></p>
+          </div>
+          <section class="card" id="planResult">
+            <div class="line"><h2 data-en="Observed impact">Impacto observado</h2><small class="mono" id="sampleCount"></small></div>
+            <div class="visual">
+              <div class="big"><div><small data-en="Median runtime">Mediana de tiempo</small><strong id="median"></strong></div><div id="delta"></div></div>
+              <div class="bar"><span data-en="Before">Antes</span><meter id="barBefore" min="0" max="1"></meter><b id="msBefore"></b></div>
+              <div class="bar"><span data-en="After">Después</span><meter id="barAfter" min="0" max="1"></meter><b id="msAfter"></b></div>
+            </div>
+            <table><thead><tr><th data-en="Metric">Métrica</th><th data-en="Before">Antes</th><th data-en="After">Después</th></tr></thead><tbody id="metrics"></tbody></table>
+            <ul id="why"></ul>
+            <p class="muted" id="evidence"></p>
+          </section>
+          <section class="card" id="sqlResult">
+            <div class="line"><h2 data-en="SQL findings">Hallazgos SQL</h2><small class="mono" id="count"></small></div>
+            <div id="findings"></div>
+          </section>
+          <p class="note" data-en="The browser uses the default rules. A pass does not prove a safe deployment. Check actual locks, traffic, plans and CI policy before approving.">El navegador usa las reglas predeterminadas. Antes de aprobar, comprueba los bloqueos, la carga real, los planes y la política del repositorio.</p>
+        </div>
+      </div>
+    </div>
+    <footer>
+      <details><summary data-en="How to prepare files and share a report">Cómo preparar archivos y compartir un informe</summary>
+        <p data-en="In a test environment, measure the same read-only query on comparable data. EXPLAIN ANALYZE actually runs the statement. Save each run as JSON.">En pruebas, mide la misma consulta de lectura sobre datos comparables. EXPLAIN ANALYZE ejecuta la sentencia. Guarda cada ejecución como JSON.</p>
+        <pre>EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)
+SELECT id FROM orders WHERE customer_id = 42;</pre>
+        <p data-en="No database connection or analytics. Reports omit SQL, raw plans, paths and relation names. Measurements can still be sensitive. Inspect before sharing.">Sin conexión a tu base de datos ni analítica. El informe omite SQL, planes originales, rutas y nombres de tablas. Las métricas también pueden ser sensibles. Revisa el informe antes de compartirlo.</p>
+      </details>
+      <div class="links"><a href="https://github.com/sysantonio/migration-guard/blob/main/docs/rules.md" data-en="SQL rules">Reglas SQL</a>
+      <a href="https://github.com/sysantonio/sql-time-machine/blob/main/docs/budgets.md" data-en="Budgets">Umbrales</a>
+      <a href="https://github.com/sysantonio" data-en="About the developer">Autor</a>
+      <a href="THIRD_PARTY.txt" data-en="Notices">Créditos</a></div>
+    </footer>
+  </main>
+</body>
+</html>

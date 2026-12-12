@@ -91,3 +91,79 @@ test('PostgreSQL reindex and constraint behavior depends on the form used', () =
   assert.deepEqual(rules('ALTER TABLE p ADD CONSTRAINT p_name UNIQUE (name)'), ['PG006']);
   assert.deepEqual(rules('ALTER TABLE p ADD PRIMARY KEY USING INDEX idx'), []);
 });
+
+test('volatile defaults include nested calls but exclude strings and later default changes', () => {
+  assert.deepEqual(rules(`ALTER TABLE jobs
+    ADD COLUMN stamp timestamptz DEFAULT now(),
+    ADD COLUMN note text DEFAULT 'random()',
+    ADD COLUMN tag uuid DEFAULT (pg_catalog.gen_random_uuid()),
+    ADD COLUMN key bigint GENERATED ALWAYS AS IDENTITY,
+    ADD COLUMN old_id serial,
+    ALTER COLUMN code SET DEFAULT nextval('codes')`), ['PG007', 'PG007', 'PG007']);
+  assert.deepEqual(rules('ALTER TABLE jobs ADD c int NOT NULL DEFAULT (NULL)'), ['DDL004']);
+  assert.deepEqual(rules("ALTER TABLE jobs ADD c text DEFAULT 'NULL' NOT NULL"), []);
+  assert.deepEqual(rules('ALTER TABLE jobs DROP obsolete CASCADE'), ['DDL001']);
+});
+
+test('writes in multiple CTEs have independent WHERE scopes and accurate lines', () => {
+  const sql = `WITH RECURSIVE
+  recent(k) AS NOT MATERIALIZED (SELECT k FROM other WHERE active),
+  moved AS (
+    DELETE FROM logs RETURNING *
+  ), kept AS (UPDATE journal SET flag = 0 WHERE id = 42)
+  UPDATE jobs SET count = (SELECT count(*) FROM moved WHERE valid)`;
+  const report = check(sql, 'postgres');
+  assert.deepEqual(report.findings.map(f => [f.rule, f.line]), [['DML001', 4], ['DML001', 6]]);
+  assert.deepEqual(rules('WITH q AS (SELECT 1) DELETE FROM jobs WHERE id IN (SELECT * FROM q)'), []);
+  assert.deepEqual(rules('WITH q AS (DELETE FROM t RETURNING *) SELECT * FROM q WHERE x'), ['DML001']);
+  assert.deepEqual(rules("WITH q AS (SELECT 'DELETE FROM t') SELECT * FROM q"), []);
+});
+
+test('MySQL standalone indexes and metadata renames follow different release plans', () => {
+  assert.deepEqual(rules('CREATE INDEX idx ON t (a)', 'mysql'), ['MY003']);
+  assert.deepEqual(rules('CREATE UNIQUE INDEX idx ON t (a) ALGORITHM INPLACE LOCK=NONE', 'mysql'), []);
+  assert.deepEqual(rules('BEGIN; CREATE FULLTEXT INDEX i ON t(a) ALGORITHM=COPY LOCK SHARED', 'mysql'),
+    ['MY001', 'MY002', 'MY004']);
+  assert.deepEqual(rules('DROP INDEX i ON t ALGORITHM=INPLACE LOCK=EXCLUSIVE', 'mysql'), ['DDL002', 'MY002']);
+  assert.deepEqual(rules('RENAME TABLE a TO b, c TO d', 'mysql'), ['DDL003']);
+  assert.deepEqual(rules('ALTER TABLE t RENAME COLUMN old_name TO new_name', 'mysql'), ['DDL003']);
+  assert.deepEqual(rules('BEGIN; TRUNCATE jobs', 'mysql'), ['DDL001', 'MY004']);
+});
+
+test('MySQL partition name lists stay attached to their action', () => {
+  assert.deepEqual(rules('ALTER TABLE events DROP PARTITION p1, p2', 'mysql'), ['DDL001', 'MY003']);
+  assert.deepEqual(rules('ALTER TABLE events REORGANIZE PARTITION p1,p2 INTO (PARTITION p3 VALUES LESS THAN (100))',
+    'mysql'), ['MY005', 'MY003']);
+  assert.deepEqual(rules('ALTER TABLE events EXCHANGE PARTITION p1 WITH TABLE archive', 'mysql'),
+    ['MY005', 'MY003']);
+  assert.deepEqual(rules('ALTER TABLE events REMOVE PARTITIONING', 'mysql'), ['MY005', 'MY003']);
+});
+
+test('unknown DDL and unsupported CTE shapes require review', () => {
+  assert.deepEqual(rules("ALTER TYPE color ADD VALUE 'blue'; CREATE EXTENSION custom; MERGE INTO t"), ['SQL001', 'SQL001', 'SQL001']);
+  assert.deepEqual(rules('WITH x AS (SELECT 1) SEARCH DEPTH FIRST BY k SET ord SELECT * FROM x'), ['SQL001']);
+  assert.deepEqual(rules('ALTER TABLE t ADD (x int, y int), ALGORITHM=INSTANT', 'mysql'), ['SQL001']);
+  assert.deepEqual(rules('BEGIN; REINDEX (VERBOSE, CONCURRENTLY) INDEX idx; REINDEX (CONCURRENTLY OFF) TABLE t'), ['PG002']);
+});
+
+test('a policy receives the exact normalized statement once, with no report leakage', () => {
+  const calls = [];
+  const first = 'ALTER TABLE "t"\n DROP COLUMN "old", ADD c varchar(100) NOT NULL;';
+  const last = "DELETE FROM t RETURNING 'secret;value'";
+  const sql = '-- header\r\n SELECT 1; /* outside */ ' + first.replace('\n', '\r\n') + '  ' + last + ' \r\n';
+  const report = check(sql, 'postgres', false, statement => {
+    calls.push(statement);
+    return 'ref-' + calls.length;
+  });
+  assert.deepEqual(calls, [first, last]);
+  assert.deepEqual(report.findings.map(f => f.anchor), ['ref-1', 'ref-1', 'ref-2']);
+  assert.doesNotMatch(JSON.stringify(report), /secret|varchar|old/);
+  assert.equal('anchor' in check(last, 'postgres').findings[0], false);
+});
+
+test('dialect comments, nested expressions and input limits fail predictably', () => {
+  assert.deepEqual(rules('SELECT $été$ ; DROP TABLE t; $été$; UPDATE t SET k=1'), ['DML001']);
+  assert.deepEqual(rules("SELECT 5--1; DROP TABLE t;", 'mysql'), ['DDL001']);
+  assert.throws(() => rules('SELECT ' + '('.repeat(129) + '1' + ')'.repeat(129)), /128 levels/);
+  assert.throws(() => rules('SELECT (' + 'x '.repeat(50000) + ')'), /50,000/);
+});

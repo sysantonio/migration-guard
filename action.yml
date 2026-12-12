@@ -8,7 +8,10 @@ inputs:
     description: SQL file or directory in the checked out workspace
     required: true
   base:
-    description: Optional full base SHA to compare against HEAD
+    description: Full commit SHA for a merge-base comparison with committed HEAD
+    required: false
+  policy:
+    description: Optional trusted version 1 JSON policy inside the working directory
     required: false
   wrapped:
     description: The migration runner wraps each file in a transaction
@@ -21,6 +24,16 @@ outputs:
     description: Total number of findings
   files:
     description: Number of SQL files checked
+  blocking:
+    description: Findings that block after severity overrides and exceptions
+  waived:
+    description: Findings covered by active exceptions
+  policy-issues:
+    description: Expired or stale exceptions that independently block the check
+  unverified:
+    description: Exceptions not observed in a changed-only scan
+  failed:
+    description: Whether findings or policy issues blocked the check
 runs:
   using: node24
   main: action.mjs

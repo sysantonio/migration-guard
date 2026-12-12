@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "migrations": "examples/combined/change.sql",
+  "failOn": "warning",
+  "queries": [
+    {
+      "name": "lookup-01",
+      "before": ["examples/combined/before.json"],
+      "after": ["examples/combined/after.json"],
+      "maxPercent": 20,
+      "minMs": 5,
+      "maxReadBlocksIncrease": 100,
+      "failOnScan": true
+    }
+  ]
+}
