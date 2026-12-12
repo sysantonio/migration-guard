@@ -1,0 +1,31 @@
+SQL CHANGE REVIEW | BETA LOCAL 0.5.1
+===================================
+
+Windows x64. No requiere instalar Node.js, Rust, Git, Docker ni npm
+para abrir y validar la demostracion incluida.
+
+1. Extrae TODO el ZIP en una carpeta de tu perfil de Windows.
+2. Ejecuta Abrir-beta.cmd.
+3. En el navegador, pega el token mostrado en la consola y pulsa Unlock.
+4. Explora los tres proyectos DEMO y sus revisiones PASS, BLOCK e INCOMPLETE.
+5. Cierra la consola con Ctrl+C cuando termines.
+
+Validar-beta.cmd ejecuta la prueba de arranque, las pruebas del dashboard,
+el protocolo MCP con el motor nativo y el benchmark de SQLite.
+El resultado del benchmark depende del equipo.
+
+No se abre ningun puerto fuera de 127.0.0.1, no se envian datos, no se
+requieren credenciales y no se cambian repositorios. El token cambia
+en cada inicio. La base de datos de ejemplo queda en:
+%LOCALAPPDATA%\.sql-change-review-beta-0.5.1\demo.sqlite
+
+La beta contiene ejemplos generados, NO datos de clientes. Las pruebas
+de integracion con PostgreSQL/MySQL requieren Docker aparte. El modo
+contextual opcional requiere instalar sus dependencias npm. La GitHub App
+y los clientes reales de Codex/Claude aun requieren configuracion autorizada.
+No es una aplicacion multiusuario ni una auditoria certificada.
+
+Consulta MANIFEST.txt y SHA256SUMS.txt para verificar procedencia e integridad.
+En caso de que SmartScreen muestre un aviso: es una beta sin firma de codigo;
+verifica el origen y los hashes antes de decidir si ejecutarla.
+No desactives la proteccion de Windows.
