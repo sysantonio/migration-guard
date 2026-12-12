@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0
+
+- Generate project configuration, policy and read-only pull request workflow with one setup command.
+- Native SQL, Prisma and Flyway adapters; reviewed SQL sidecars for Laravel and Django, bound to source and SQL bytes.
+- Review exact committed changes using trusted target configuration; preserve report artifacts and fail incomplete when evidence is missing.
+- Record redacted query comparisons per commit in local history.
+- Local stdio MCP tools for SQL review and optional native plan comparison.
+- Visualize representative plan trees in the local browser.
+
 ## 0.3.0
 
 - Bind changed-only policies to the trusted target commit.

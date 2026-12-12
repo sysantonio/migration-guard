@@ -19,6 +19,7 @@ try {
     console.log('::'+(f.blocking?'error':'notice')+' file='+escape(f.file)+',line='+f.line+',title='+escape(f.rule)+'::'+escape(f.message));
     rows.push('| '+f.file.replace(/[^A-Za-z0-9._/-]/g,'_')+' | '+f.line+' | '+f.rule+' | '+(f.blocking?'blocking':f.level)+' |');
   }
+  for(const issue of r.policyIssues.slice(0,10))console.log('::error title=POLICY001::'+escape(issue.type+' exception '+issue.fingerprint));
   const summary=r.verdict+' · '+r.adapter+' · '+r.files+' reviewed files · '+r.blocking+' blockers · '+r.incomplete.length+' incomplete · '+r.policyIssues.length+' policy issues';
   console.log(summary);
   if(e.GITHUB_STEP_SUMMARY)appendFileSync(e.GITHUB_STEP_SUMMARY,

@@ -127,7 +127,7 @@ export function projectReview(base) {
   return {schemaVersion:1,head,base:partial?trusted:null,adapter:c.adapter,dialect:c.dialect,
     files,statements,matched:sources.size,verdict,failed:verdict==='BLOCK'||verdict==='INCOMPLETE',
     blocking:result.blocking,waived:result.waived,unverified:result.unverified,
-    findings:result.findings.map(({file,line,rule,level,message,blocking})=>({file,line,rule,level,message,blocking})),
+    findings:result.findings.map(({file,line,rule,level,message,blocking,fingerprint})=>({file,line,rule,level,message,blocking,fingerprint})),
     policyIssues:result.policyIssues.map(({type,fingerprint})=>({type,fingerprint})),
     incomplete};
 }

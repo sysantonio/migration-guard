@@ -51,7 +51,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: sysantonio/migration-guard@v0.3.0
+      - uses: sysantonio/migration-guard@v0.4.0
         with:
           path: db/migrations
           dialect: postgres
@@ -117,3 +117,7 @@ Install the optional contextual checker in `context/` and run `node context/cli.
 **[Rehearse your reviewed PostgreSQL migration](docs/context.md#rehearse-your-own-reviewed-sql-postgresql-16)** using a local baseline, generated seed data and read-only workload files. The runner collects schema metadata and multiple real before/after plans in a fresh constrained Docker container; it never connects to a supplied database URL. Unsupported context is reported incomplete.
 
 Read the [release notes](RELEASE_NOTES_0.3.0.md) and [security boundaries](SECURITY.md) before adopting the v0.3 checks as a release gate. PostgreSQL context and rehearsal are optional local tools; MySQL retains its static checker and integration examples.
+
+## v0.4 project onboarding
+
+Start with [the setup guide](docs/onboarding.md) to generate a project config, policy and GitHub workflow without running application code. SQL, Prisma and Flyway SQL migrations are reviewed directly. Laravel and Django require reviewed rendered SQL bound to the committed migration bytes. Use [local history and MCP](docs/history-mcp.md) to inspect regressions per commit and give local coding agents the same read-only checks. The browser now shows representative before/after plan trees.

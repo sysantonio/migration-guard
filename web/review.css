@@ -132,7 +132,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#fff;bor
   body header,main .acts,.head p,form,footer,#notice{display:none}
   main{width:100%}
   .head{margin:0 0 12px}
-  .head::before{content:"SQL Change Review • v0.2.0"}
+  .head::before{content:"SQL Change Review • v0.4.0"}
   h1{display:none}
   .grid,#report{display:block}
   #report[hidden]{display:none!important}
@@ -143,3 +143,17 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:14px;background:#fff;bor
   .visual{padding:0;margin:8px 0}
   #findings p,table,#why{font-size:12px}
 }
+
+.treeDetails{margin-top:18px;border-top:1px solid var(--edge);padding-top:12px}
+.treeDetails summary{font-weight:650;cursor:pointer}
+#planTrees{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.treeSide{min-width:0;background:#f7faf6;border:1px solid var(--edge);border-radius:8px;padding:10px;overflow-x:auto}
+.treeSide h3{margin:0 0 8px;font-size:13px}
+.planTree,.planTree ul{list-style:none;padding-left:9px;margin:6px 0;border-left:1px solid #aebdae}
+.planTree>li{margin:0}.planTree li{margin-top:6px}
+.planTree ul:empty{display:none}
+.treeNode{display:flex;flex-direction:column;gap:3px;background:white;border:1px solid var(--edge);border-radius:6px;padding:7px;min-width:95px;overflow-wrap:anywhere}
+.treeNode strong{font-size:12px}.treeNode small{font-size:10px;color:var(--sub)}
+.treeNode.sequential{border-color:#b78855;background:#fff9ed}
+@media(max-width:550px){#planTrees{grid-template-columns:minmax(0,1fr)}}
+@media print{.treeSide{overflow:visible}.treeNode{break-inside:avoid}}
