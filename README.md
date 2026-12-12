@@ -92,6 +92,8 @@ node bin/review.mjs --json examples/combined/review.json
 
 This example deliberately exits **1**. The migration removes an index, and the saved plans exceed timing and read budgets independently. A plan comparison alone cannot prove causation.
 
+**[Run the PostgreSQL rehearsal](docs/combined.md#measure-an-isolated-database-change)** with Docker to generate 100,000 orders and capture 27 real plans across three queries. Compare the unchanged baseline with a second run, then measure the effect of dropping a customer index. The [CI run summaries](https://github.com/sysantonio/migration-guard/actions/workflows/test.yml) include the results.
+
 ## Scope and verification
 
 Review plain forward SQL with the default dialect quoting rules. Files must be inside the working directory, up to 4 MiB each and 32 MiB per scan. Render templates first and separate rollback scripts. The [rule catalog](docs/rules.md) covers supported statements and limits, including writable CTEs, volatile defaults and MySQL partition changes.

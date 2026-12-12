@@ -13,6 +13,16 @@ node bin/review.mjs --binary /opt/tools/sql-time-machine --json examples/combine
 
 The [synthetic change](../examples/combined/change.sql) proposes dropping an index. The [manifest](../examples/combined/review.json) blocks on warnings, so DDL002 blocks deployment. The before and after plans also fail independently. Median execution time rises from 4 to 85.5 ms, shared reads increase by 4,387 blocks and the representative scan switches from indexed to sequential. The expected exit is **1**. The sample illustrates the gate with one measurement per side. It cannot prove that the migration caused the change.
 
+## Measure an isolated database change
+
+Run `node scripts/rehearse.mjs` from this repository with Docker, Node.js 22+ and SQL Time Machine on PATH. Set `STM_BINARY` to select a trusted executable by path. The first run may pull the PostgreSQL 16 image.
+
+The script starts PostgreSQL in a disposable container without a network or host mounts. It inserts 100,000 generated orders and captures three runs each of a recent-orders lookup, a customer total and a primary-key lookup. It repeats the measurements before making any change, then drops the customer index in the container and measures again. You get 27 actual plans for three queries. The primary-key lookup is a control.
+
+The migration warning is deliberately advisory here. The gate must block the candidate on the access path for the customer total, even when the machine is fast enough to stay within the timing budget. The rehearsal exits **0** if these assertions hold. Timing alone is too variable for a portable integration test.
+
+The command prints a new temporary directory holding the SQL, measurements, two manifests, JSON reports and `summary.md`. Inspect the two reference runs for noise. From that directory, rerun the review CLI with `repeat.json` or `candidate.json` to try different budgets. Delete the generated directory when finished. Docker removes the container on exit. CI runs this rehearsal and publishes the measurements in its job summary.
+
 ## Configure a release
 
 Start all paths at the current working directory. Only relative, forward-slash paths to regular files are accepted. Omit leading `./`. The manifest is UTF-8 JSON, at most 64 KiB, without unknown or duplicate keys.

@@ -102,6 +102,12 @@ jobs:
           node bin/review.mjs --binary "$STM_BINARY" --json examples/combined/review.json > "$RUNNER_TEMP/report.json" || status=$?
           test "$status" -eq 1
           jq -e '.failed and .verdict == "BLOCK"' "$RUNNER_TEMP/report.json"
+      - name: Rehearse a three-query review in disposable PostgreSQL 16
+        run: |
+          export STM_BINARY="$GITHUB_WORKSPACE/engine/target/release/sql-time-machine"
+          node scripts/rehearse.mjs | tee "$RUNNER_TEMP/rehearsal.md"
+          sed -n '/^## PostgreSQL/,$p' "$RUNNER_TEMP/rehearsal.md" >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
       - name: Build static site and exercise it in Chrome
         run: |
           cp web/{index.html,app.mjs,review.css} _site/
