@@ -90,7 +90,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: sysantonio/sql-time-machine
-          ref: 42d54e7ab0c19f61cbb62399e56107775c1c06c3
+          ref: 7bb6a36d4c125b5b17fdabb4457c687fb8678359
           path: engine
           persist-credentials: false
       - name: Build native and browser engines from one revision
@@ -162,3 +162,31 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+  publish-v030:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [tests, action, staged-database-examples, combined, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    concurrency:
+      group: migration-guard-release-v030
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Publish the tested source revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
+          if [ "$version" != "0.3.0" ] || gh release view v0.3.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            exit 0
+          fi
+          tag=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" refs/tags/v0.3.0 | cut -f1)
+          test -z "$tag" || test "$tag" = "$GITHUB_SHA"
+          gh release create v0.3.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Migration Guard v0.3.0" --notes-file RELEASE_NOTES_0.3.0.md

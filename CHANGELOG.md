@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (candidate)
+## 0.3.0
 
 - Bind changed-only policies to the trusted target commit.
 - Block unclassified statement kinds; fail incomplete on unsupported session settings.
@@ -9,7 +9,7 @@
 - Rehearse reviewed baseline/migration/workload manifests in disposable PostgreSQL 16 with a non-superuser role and read-only measurement sessions.
 - Limit scan file count and add deterministic lexical regression tests.
 - Harden generated PostgreSQL rehearsals with resource limits and a two-session lock timeout/retry fixture.
-- Integrate the v0.3 SQL Time Machine candidate by exact commit SHA.
+- Integrate the v0.3 SQL Time Machine release code by exact commit SHA.
 
 ## 0.2.0
 

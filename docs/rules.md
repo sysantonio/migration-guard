@@ -61,7 +61,7 @@ An explicit algorithm is a deployment choice. The server may reject it. Even an 
 - A statement is limited to 50,000 tokens including grouped expressions and 128 levels of parentheses. These limits protect the analyzer. Passing the lexer does not prove valid SQL.
 - The optional statement identifier receives the exact text from the first token through the semicolon, with line endings normalized to LF. Without a final semicolon, trailing whitespace is trimmed. Leading whitespace and comments are excluded. Internal comments, quoted names, literals and spacing can change the identity. Multiple findings from one statement share that statement's anchor.
 
-### v0.3 candidate limits
+### v0.3 limits
 
 The tokenizer preserves nested expressions, but this is not a full AST or server parser. Trivial `WHERE TRUE` and `WHERE 1=1` predicates are blocked; other tautologies, arbitrary expressions, function side effects and runtime-generated SQL are not proven safe. Unsupported session settings and explicit `set_config` calls are rejected as incomplete, rather than assuming lexer modes. Use the supported default SQL modes; settings applied outside the input cannot be inferred. No database is connected to by the checker.
 

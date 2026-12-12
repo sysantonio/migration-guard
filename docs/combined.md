@@ -75,6 +75,6 @@ STM_BINARY=/opt/tools/sql-time-machine node --test test/review.test.mjs
 
 Without `STM_BINARY`, the suite skips the Rust smoke test. A local protocol double exercises successful, blocked and inconsistent reports on POSIX.
 
-## Verify locking and retry behavior (v0.3 candidate)
+## Verify locking and retry behavior (v0.3)
 
 Run `node scripts/lock-rehearsal.mjs` with Docker. The fixed fixture starts two sessions in a fresh PostgreSQL 16 container. One holds an access-share lock; the other tries a migration with a 250 ms lock timeout. The test requires SQLSTATE 55P03, verifies the column was not added and retries successfully after releasing the holder. It does not assert a precise elapsed time. The shared runner has no network or host bind mounts, a read-only root filesystem, bounded tmpfs, CPU/memory/PID limits, no added privileges and explicit cleanup after errors. Docker access is privileged: run only on a trusted host with the fixed repository fixtures. The helper is not a sandbox for hostile SQL, does not accept an external connection string and must not be used to execute untrusted PR code on privileged self-hosted runners.
