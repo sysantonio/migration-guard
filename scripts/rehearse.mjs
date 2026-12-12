@@ -1,6 +1,7 @@
 // Exercise the same workflow as a release review on isolated generated data.
 // No connection string, host mounts or user-supplied SQL.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
+import { runFixture } from './disposable-postgres.mjs';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -35,17 +36,9 @@ for (const stage of stages) {
   }
 }
 
-// Run PostgreSQL as its own user on a container-local Unix socket only.
-const bootstrap = `
-  d=$(mktemp -d)
-  initdb --no-locale -D "$d/db" > /dev/null
-  pg_ctl -D "$d/db" -l "$d/log" -o "-k $d -c listen_addresses=''" -w start > /dev/null
-  psql -h "$d" -XAtq -v ON_ERROR_STOP=1 postgres
-`;
-const output = execFileSync('docker', [
-  'run','--rm','--network','none','-i','--user','postgres','--entrypoint','bash',
-  'postgres:16','-eu','-c',bootstrap,
-], {input:setup.join('\n')+'\n', encoding:'utf8', timeout:180000});
+// Generated SQL only. The shared runner enforces resource limits, no network,
+ // a read-only root filesystem and best-effort cleanup.
+const output = runFixture('psql -XAtq -v ON_ERROR_STOP=1', setup.join('\n')+'\n');
 const captures = output.split('END_PLAN').map(s => s.trim()).filter(Boolean);
 const files = Object.keys(inputs);
 assert.equal(captures.length, 27);

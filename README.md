@@ -107,3 +107,5 @@ Engine references include PostgreSQL [index operations](https://www.postgresql.o
 ## v0.3 candidate: stronger review boundaries
 
 With `--base` and `--policy`, rules and waivers come from the trusted target commit instead of proposed files. Unknown statement kinds block by default; unsupported session settings and explicit `set_config` calls stop the scan as incomplete. Trivial unbounded filters (`WHERE TRUE`, `WHERE 1=1`) and additional PostgreSQL maintenance locks are checked. The lightweight SQL tokenizer is not a complete grammar or schema-aware parser; a passing report is not a proof of safety. See the [rule catalog](docs/rules.md) and [policy guide](docs/policy.md).
+
+The v0.3 candidate adds a real two-session [lock contention rehearsal](docs/combined.md#verify-locking-and-retry-behavior-v03-candidate) and a resource-bounded disposable PostgreSQL fixture runner. It proves timeout, no partial DDL, and a successful retry on generated data, not production lock freedom.

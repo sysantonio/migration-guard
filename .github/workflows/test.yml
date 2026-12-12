@@ -108,6 +108,11 @@ jobs:
           node scripts/rehearse.mjs | tee "$RUNNER_TEMP/rehearsal.md"
           sed -n '/^## PostgreSQL/,$p' "$RUNNER_TEMP/rehearsal.md" >> "$GITHUB_STEP_SUMMARY"
         shell: bash
+      - name: Verify real PostgreSQL lock contention and bounded retry
+        run: |
+          node scripts/lock-rehearsal.mjs | tee "$RUNNER_TEMP/lock-rehearsal.md"
+          cat "$RUNNER_TEMP/lock-rehearsal.md" >> "$GITHUB_STEP_SUMMARY"
+        shell: bash
       - name: Build static site and exercise it in Chrome
         run: |
           cp web/{index.html,app.mjs,review.css} _site/
