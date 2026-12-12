@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "baseline": "examples/rehearsal/baseline.sql",
+  "migration": "examples/rehearsal/change.sql",
+  "failOn": "error",
+  "queries": [
+    {
+      "name": "order-total",
+      "sql": "examples/rehearsal/query.sql",
+      "minSamples": 3,
+      "minMs": 60000,
+      "maxPercent": 20,
+      "failOnScan": true
+    }
+  ]
+}

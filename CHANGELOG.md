@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- Bind changed-only policies to the trusted target commit.
+- Block unclassified statement kinds; fail incomplete on unsupported session settings.
+- Check trivial always-true write predicates and PostgreSQL maintenance locks.
+- Add optional PostgreSQL native grammar and schema-snapshot contextual checks (pinned npm lockfile).
+- Rehearse reviewed baseline/migration/workload manifests in disposable PostgreSQL 16 with a non-superuser role and read-only measurement sessions.
+- Limit scan file count and add deterministic lexical regression tests.
+- Harden generated PostgreSQL rehearsals with resource limits and a two-session lock timeout/retry fixture.
+- Integrate the v0.3 SQL Time Machine release code by exact commit SHA.
+
 ## 0.2.0
 
 ### Review SQL and query impact together

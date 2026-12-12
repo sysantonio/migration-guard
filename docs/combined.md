@@ -11,7 +11,7 @@ node bin/review.mjs examples/combined/review.json
 node bin/review.mjs --binary /opt/tools/sql-time-machine --json examples/combined/review.json
 ```
 
-The [synthetic change](../examples/combined/change.sql) proposes dropping an index. The [manifest](../examples/combined/review.json) blocks on warnings, so DDL002 blocks deployment. The before and after plans also fail independently. Median execution time rises from 4 to 85.5 ms, shared reads increase by 4,387 blocks and the representative scan switches from indexed to sequential. The expected exit is **1**. The sample illustrates the gate with one measurement per side. It cannot prove that the migration caused the change.
+The [synthetic change](../examples/combined/change.sql) proposes dropping an index. The [manifest](../examples/combined/review.json) blocks on warnings, so DDL002 blocks deployment. The before and after plans also fail independently. Median execution time rises from 4 to 85.5 ms, shared reads increase by 4,387 blocks and the observed scan switches from indexed to sequential. The expected exit is **1**. The sample illustrates the gate with one measurement per side. It cannot prove that the migration caused the change.
 
 ## Measure an isolated database change
 
@@ -74,3 +74,7 @@ STM_BINARY=/opt/tools/sql-time-machine node --test test/review.test.mjs
 ```
 
 Without `STM_BINARY`, the suite skips the Rust smoke test. A local protocol double exercises successful, blocked and inconsistent reports on POSIX.
+
+## Verify locking and retry behavior (v0.3)
+
+Run `node scripts/lock-rehearsal.mjs` with Docker. The fixed fixture starts two sessions in a fresh PostgreSQL 16 container. One holds an access-share lock; the other tries a migration with a 250 ms lock timeout. The test requires SQLSTATE 55P03, verifies the column was not added and retries successfully after releasing the holder. It does not assert a precise elapsed time. The shared runner has no network or host bind mounts, a read-only root filesystem, bounded tmpfs, CPU/memory/PID limits, no added privileges and explicit cleanup after errors. Docker access is privileged: run only on a trusted host with the fixed repository fixtures. The helper is not a sandbox for hostile SQL, does not accept an external connection string and must not be used to execute untrusted PR code on privileged self-hosted runners.

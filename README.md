@@ -2,7 +2,7 @@
 
 Review PostgreSQL and MySQL migrations before deployment. Flag destructive changes, writes without a filter and operations that conflict with the migration runner's transaction settings. Each finding includes a line number, a rule ID and a suggested next step.
 
-**[Try the browser demo](https://sysantonio.github.io/migration-guard/)** · [18 SQL rules](docs/rules.md) · [Policy and exceptions](docs/policy.md) · [Query performance checks](docs/combined.md) · [Changelog](CHANGELOG.md)
+**[Try the browser demo](https://sysantonio.github.io/migration-guard/)** · [20 SQL rules](docs/rules.md) · [Policy and exceptions](docs/policy.md) · [Query performance checks](docs/combined.md) · [Changelog](CHANGELOG.md)
 
 ## See why a change gets blocked
 
@@ -51,7 +51,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: sysantonio/migration-guard@v0.2.0
+      - uses: sysantonio/migration-guard@v0.3.0
         with:
           path: db/migrations
           dialect: postgres
@@ -103,3 +103,17 @@ A pass cannot establish SQL validity, lock duration or application compatibility
 Run `node --test` for the local suite. The [integration workflow](.github/workflows/test.yml) exercises the Action and applies the staged examples to disposable PostgreSQL 16 and MySQL 8.4 databases.
 
 Engine references include PostgreSQL [index operations](https://www.postgresql.org/docs/current/sql-createindex.html) and [constraints](https://www.postgresql.org/docs/current/sql-altertable.html), plus MySQL [DDL algorithms](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html) and [implicit commits](https://dev.mysql.com/doc/refman/8.4/en/implicit-commit.html).
+
+## v0.3: stronger review boundaries
+
+With `--base` and `--policy`, rules and waivers come from the trusted target commit instead of proposed files. Unknown statement kinds block by default; unsupported session settings and explicit `set_config` calls stop the scan as incomplete. Trivial unbounded filters (`WHERE TRUE`, `WHERE 1=1`) and additional PostgreSQL maintenance locks are checked. The lightweight SQL tokenizer is not a complete grammar or schema-aware parser; a passing report is not a proof of safety. See the [rule catalog](docs/rules.md) and [policy guide](docs/policy.md).
+
+The v0.3 adds a real two-session [lock contention rehearsal](docs/combined.md#verify-locking-and-retry-behavior-v03) and a resource-bounded disposable PostgreSQL fixture runner. It proves timeout, no partial DDL, and a successful retry on generated data, not production lock freedom.
+
+### PostgreSQL grammar and schema context (v0.3)
+
+Install the optional contextual checker in `context/` and run `node context/cli.mjs --schema examples/postgres/snapshot.json examples/postgres/context-change.sql`. It validates each statement using the PostgreSQL 18 native grammar compiled to WebAssembly, then checks a caller-supplied snapshot for known row/NULL counts and index dependencies. Unknown schema transitions fail incomplete. See `docs/context.md` for limits.
+
+**[Rehearse your reviewed PostgreSQL migration](docs/context.md#rehearse-your-own-reviewed-sql-postgresql-16)** using a local baseline, generated seed data and read-only workload files. The runner collects schema metadata and multiple real before/after plans in a fresh constrained Docker container; it never connects to a supplied database URL. Unsupported context is reported incomplete.
+
+Read the [release notes](RELEASE_NOTES_0.3.0.md) and [security boundaries](SECURITY.md) before adopting the v0.3 checks as a release gate. PostgreSQL context and rehearsal are optional local tools; MySQL retains its static checker and integration examples.

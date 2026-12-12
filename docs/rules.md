@@ -11,6 +11,8 @@ Each finding describes a pattern worth investigating in a deployment plan. The c
 | DDL003 | Warning | Renaming or changing an object. Check old application versions and the time spent waiting for a metadata lock. A MySQL `CHANGE` can keep the original name. |
 | DDL004 | Warning | Adding a required column without a usable default, including a simple `DEFAULT NULL`. Also checks selected MySQL `MODIFY ... NOT NULL` forms. Plan the backfill and check for nulls before enforcing the constraint. |
 | DML001 | Error | An `UPDATE` or `DELETE` has no `WHERE` in its own query block. Confirm the expected row count and batch boundaries. |
+| SQL002 | Error | Unclassified statement kind. Classify and review before deployment. |
+| PG008 | Warning | Nonconcurrent REINDEX, VACUUM FULL, CLUSTER or nonconcurrent materialized view refresh can block access. Rehearse lock duration. |
 | SQL001 | Warning | Opaque commands, unfamiliar DDL or unsupported query shapes. Read the statement and any called routine before deciding on the change. |
 
 ### Why separate query blocks matter
@@ -58,3 +60,9 @@ An explicit algorithm is a deployment choice. The server may reject it. Even an 
 - Use default dialect quoting. The lexer recognizes PostgreSQL dollar quotes, escape strings and nested block comments, plus MySQL backticks and hash comments. Client commands, executable MySQL comments, unmatched delimiters and NUL bytes stop review.
 - A statement is limited to 50,000 tokens including grouped expressions and 128 levels of parentheses. These limits protect the analyzer. Passing the lexer does not prove valid SQL.
 - The optional statement identifier receives the exact text from the first token through the semicolon, with line endings normalized to LF. Without a final semicolon, trailing whitespace is trimmed. Leading whitespace and comments are excluded. Internal comments, quoted names, literals and spacing can change the identity. Multiple findings from one statement share that statement's anchor.
+
+### v0.3 limits
+
+The tokenizer preserves nested expressions, but this is not a full AST or server parser. Trivial `WHERE TRUE` and `WHERE 1=1` predicates are blocked; other tautologies, arbitrary expressions, function side effects and runtime-generated SQL are not proven safe. Unsupported session settings and explicit `set_config` calls are rejected as incomplete, rather than assuming lexer modes. Use the supported default SQL modes; settings applied outside the input cannot be inferred. No database is connected to by the checker.
+
+MySQL multi-assignment `SET` commands are also rejected; a supported first setting must not conceal a later parser-mode change. Quoted direct PostgreSQL `"set_config"` calls require manual review, as do unquoted calls. These checks are deliberately conservative and cannot prove that a called routine leaves session settings unchanged.

@@ -32,7 +32,14 @@ export function* statements(sql, dialect) {
       if (escapes && sql[j] === '\\') j++;
       else if (sql[j] === char) {
         if (sql[j + 1] === char) j++;
-        else return skip(j + 1);
+        else {
+          // Quoted names must never become SQL keywords. Preserve only the
+          // exact special function marker used by the session-mode check.
+          if (pg && char === '"' && sql.slice(i + 1, j) === 'set_config') {
+            tokens.at(-1).sessionFunction = true;
+          }
+          return skip(j + 1);
+        }
       }
     }
     fail('Unclosed quoted token');

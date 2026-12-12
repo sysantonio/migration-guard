@@ -56,7 +56,7 @@ An unverified exception might apply to a file outside the diff. It grants no exe
 
 ## Changed files and report formats
 
-With `--base SHA`, Git must have both commits and their common ancestor. The checker compares the merge base with committed HEAD, reads the new blobs, and reviews whole changed files. A rename into scope is an addition. Deletions, uncommitted edits and untracked SQL are excluded. Policy files are always read from the supplied workspace path. Omit `--base` to review local SQL before committing.
+With `--base SHA`, Git must have both commits and their common ancestor. The checker compares the merge base with committed HEAD, reads the new blobs, and reviews whole changed files. A rename into scope is an addition. Deletions, uncommitted edits and untracked SQL are excluded. When both `--base SHA` and `--policy FILE` are set, the policy is read from the exact trusted target commit `SHA` (not the merge base, proposed commit or working tree). A new policy must first be committed in the trusted target. A missing, nonregular or oversized base policy fails incomplete. Without `--base`, the supplied working-tree policy is used. Omit `--base` to review local SQL before committing.
 
 ```sh
 node cli.mjs --dialect postgres --policy review/postgres.json --sarif db/migrations > review.sarif
@@ -65,3 +65,5 @@ node cli.mjs --dialect postgres --policy review/postgres.json --sarif db/migrati
 `--json` and `--sarif` are mutually exclusive. SARIF 2.1.0 includes locations, policy fingerprints, accepted external suppressions and blocking `POLICY001` results for stale or expired entries. Preserve the command's exit status when collecting reports. Exit 0 means within policy or a clean skip, 1 means blocked and 2 means incomplete or invalid.
 
 JSON includes the tool `version`, original counts and findings, effective and default levels, `blocking`, `waived`, `policyIssues` and `unverified`. The Action exposes `files`, `findings`, `blocking`, `waived`, `policy-issues`, `unverified` and `failed`. Its first 50 annotations prioritize policy issues and blocking findings. All entries contribute to the gate.
+
+The base-policy behavior is a defense-in-depth measure. It is not a substitute for branch protection, independently reviewed workflows or pinned actions. Never execute arbitrary PR code with privileged credentials.

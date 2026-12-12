@@ -7,7 +7,7 @@ const help = `node cli.mjs --dialect postgres|mysql [options] PATH
   --fail-on error|warning  Block on errors only (default) or on all findings
   --wrapped                Assume the runner wraps each file in a transaction
   --base SHA               Check committed SQL changed since the merge base with SHA
-  --policy FILE            Apply a reviewed version 1 JSON policy file
+  --policy FILE            Apply v1 policy (read from trusted target when --base is used)
   --sarif                  Emit SARIF 2.1.0 to stdout
   --json                   Emit the complete report as JSON
   --help                   Print help

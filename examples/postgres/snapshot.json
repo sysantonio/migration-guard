@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "defaultSchema": "public",
+  "tables": [
+    {
+      "schema": "public",
+      "name": "orders",
+      "rows": 100,
+      "columns": [
+        {
+          "name": "customer_id",
+          "nullable": false,
+          "nulls": 0
+        },
+        {
+          "name": "total_cents",
+          "nullable": true,
+          "nulls": 4
+        }
+      ],
+      "indexes": [
+        {
+          "name": "orders_by_customer",
+          "columns": [
+            "customer_id"
+          ]
+        }
+      ]
+    }
+  ]
+}
