@@ -3,7 +3,7 @@ import { statements } from './lexer.mjs';
 export const ruleIds = Object.freeze([
   'DDL001', 'DDL002', 'DDL003', 'DDL004', 'DML001',
   'PG001', 'PG002', 'PG003', 'PG004', 'PG005', 'PG006', 'PG007',
-  'MY001', 'MY002', 'MY003', 'MY004', 'MY005', 'SQL001',
+  'MY001', 'MY002', 'MY003', 'MY004', 'MY005', 'SQL001', 'SQL002', 'PG008',
 ]);
 
 const opaque = new Set(['DO', 'CALL', 'PREPARE', 'EXECUTE', 'COPY', 'LOAD', 'MERGE', 'LOCK', 'REPLACE']);
@@ -14,6 +14,46 @@ const volatile = new Set([
 const rename = 'Renaming can break active readers and requires a metadata lock. Coordinate both application versions and bound lock waits.';
 const manual = 'Review this operation manually. Its execution, locking or data impact is outside the supported checks.';
 const words = tokens => tokens.map(t => t.text);
+const sessionSettings = new Set([
+  'LOCK_TIMEOUT', 'STATEMENT_TIMEOUT', 'IDLE_IN_TRANSACTION_SESSION_TIMEOUT',
+  'SEARCH_PATH', 'TIMEZONE', 'TIME', 'LOCK_WAIT_TIMEOUT', 'INNODB_LOCK_WAIT_TIMEOUT',
+]);
+const knownHeads = new Set([
+  'BEGIN', 'START', 'COMMIT', 'END', 'ABORT', 'ROLLBACK', 'SAVEPOINT', 'RELEASE',
+  'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'RENAME',
+  'WITH', 'SELECT', 'INSERT', 'UPDATE', 'DELETE', 'VALUES', 'TABLE',
+  'REINDEX', 'VACUUM', 'ANALYZE', 'CLUSTER', 'REFRESH',
+  'SET', 'RESET', ...opaque,
+]);
+
+// We do not emulate server/session lexer modes. Reject explicit switches before
+// interpreting subsequent text, even when a policy would otherwise waive a rule.
+function checkSession(tokens) {
+  function hasSetConfig(list) {
+    return list.some((t, i) => (t.text === 'SET_CONFIG' && list[i + 1]?.children) ||
+      (t.children && hasSetConfig(t.children)));
+  }
+  const a = words(tokens);
+  if (a[0] === 'SET' || a[0] === 'RESET') {
+    const pos = ['LOCAL', 'SESSION'].includes(a[1]) ? 2 : 1;
+    if (!sessionSettings.has(a[pos]) ||
+      (a[pos] === 'TIME' && a[pos + 1] !== 'ZONE')) {
+      throw Error('Line ' + tokens[0].line + ': unsupported session setting; review with the real dialect parser');
+    }
+  }
+  if (hasSetConfig(tokens)) {
+    throw Error('Line ' + tokens[0].line + ': dynamic session settings require manual review');
+  }
+}
+
+// Recognize only trivial always-true predicates, not arbitrary SQL expressions.
+function alwaysTrue(tokens) {
+  while (tokens.length === 1 && tokens[0].children) tokens = tokens[0].children;
+  const a = words(tokens);
+  return a.length === 1 && a[0] === 'TRUE' ||
+    a.length === 3 && a[0] === '1' && a[1] === '=' && a[2] === '1';
+}
+
 
 function hasVolatileCall(tokens) {
   return tokens.some(({ text, children }, i) =>
@@ -154,8 +194,16 @@ function inspectWrite(tokens, issue) {
   }
   const op = tokens[pos];
   if (op?.text === 'UPDATE' || op?.text === 'DELETE') {
-    if (!tokens.slice(pos).some(t => t.text === 'WHERE')) {
+    const tail = tokens.slice(pos);
+    const where = tail.findIndex(t => t.text === 'WHERE');
+    if (where < 0) {
       issue('DML001', 'error', 'No outer WHERE clause. Verify the affected row set and plan bounded batches.', op.line);
+    } else {
+      const predicate = tail.slice(where + 1);
+      const stop = predicate.findIndex(t => ['RETURNING', 'ORDER', 'LIMIT'].includes(t.text));
+      if (alwaysTrue(stop < 0 ? predicate : predicate.slice(0, stop))) {
+        issue('DML001', 'error', 'The outer WHERE is always true. Verify the affected row set and plan bounded batches.', op.line);
+      }
     }
   } else if (!['SELECT', 'INSERT', 'VALUES', 'TABLE'].includes(op?.text)) {
     issue('SQL001', 'warning', manual, op?.line);
@@ -169,6 +217,7 @@ export function check(sql, dialect, wrapped = false, identify) {
   sql = sql.replace(/\r\n?/g, '\n');
   for (const { tokens, start, end } of statements(sql, dialect)) {
     count++;
+    checkSession(tokens);
     const a = words(tokens);
     const [head, second, third] = a;
     const before = findings.length;
@@ -214,6 +263,20 @@ export function check(sql, dialect, wrapped = false, identify) {
       (head === 'REINDEX' && (concurrent || a.includes('CONCURRENTLY') ||
         ['DATABASE', 'SYSTEM', 'SCHEMA'].includes(tokens[1]?.children ? third : second)))
     )) issue('PG002', 'error', 'Run this index operation outside a transaction block.');
+
+    if (pg && head === 'REINDEX' && !concurrent && !a.includes('CONCURRENTLY')) {
+      issue('PG008', 'warning', 'Nonconcurrent reindexing may block writes and index readers. Rehearse the lock window.');
+    }
+    const fullVacuum = head === 'VACUUM' && (a.includes('FULL') ||
+      reindexOptions.some((t, i) => t.text === 'FULL' && !['FALSE', 'OFF', '0'].includes(reindexOptions[i + 1]?.text)));
+    if (pg && (fullVacuum || head === 'CLUSTER' ||
+      (head === 'REFRESH' && second === 'MATERIALIZED' && !a.includes('CONCURRENTLY')))) {
+      issue('PG008', 'warning', 'This maintenance operation can take an exclusive lock or rewrite data. Rehearse on a copy.');
+    }
+    if (pg && head === 'SELECT' && a.includes('INTO')) issue('SQL001', 'warning', manual);
+    if (!knownHeads.has(head)) {
+      issue('SQL002', 'error', 'Unsupported statement kind. A passing result requires manual classification and review.');
+    }
 
     if (!pg && (createIndex || dropIndex)) onlineOptions(tokens, issue);
     const temporary = ['CREATE', 'DROP'].includes(head) && second === 'TEMPORARY' && third === 'TABLE';

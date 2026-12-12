@@ -2,7 +2,7 @@
 
 Review PostgreSQL and MySQL migrations before deployment. Flag destructive changes, writes without a filter and operations that conflict with the migration runner's transaction settings. Each finding includes a line number, a rule ID and a suggested next step.
 
-**[Try the browser demo](https://sysantonio.github.io/migration-guard/)** · [18 SQL rules](docs/rules.md) · [Policy and exceptions](docs/policy.md) · [Query performance checks](docs/combined.md) · [Changelog](CHANGELOG.md)
+**[Try the browser demo](https://sysantonio.github.io/migration-guard/)** · [20 SQL rules](docs/rules.md) · [Policy and exceptions](docs/policy.md) · [Query performance checks](docs/combined.md) · [Changelog](CHANGELOG.md)
 
 ## See why a change gets blocked
 
@@ -103,3 +103,7 @@ A pass cannot establish SQL validity, lock duration or application compatibility
 Run `node --test` for the local suite. The [integration workflow](.github/workflows/test.yml) exercises the Action and applies the staged examples to disposable PostgreSQL 16 and MySQL 8.4 databases.
 
 Engine references include PostgreSQL [index operations](https://www.postgresql.org/docs/current/sql-createindex.html) and [constraints](https://www.postgresql.org/docs/current/sql-altertable.html), plus MySQL [DDL algorithms](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html) and [implicit commits](https://dev.mysql.com/doc/refman/8.4/en/implicit-commit.html).
+
+## v0.3 candidate: stronger review boundaries
+
+With `--base` and `--policy`, rules and waivers come from the trusted target commit instead of proposed files. Unknown statement kinds block by default; unsupported session settings and explicit `set_config` calls stop the scan as incomplete. Trivial unbounded filters (`WHERE TRUE`, `WHERE 1=1`) and additional PostgreSQL maintenance locks are checked. The lightweight SQL tokenizer is not a complete grammar or schema-aware parser; a passing report is not a proof of safety. See the [rule catalog](docs/rules.md) and [policy guide](docs/policy.md).

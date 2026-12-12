@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 (candidate)
+
+- Bind changed-only policies to the trusted target commit.
+- Block unclassified statement kinds; fail incomplete on unsupported session settings.
+- Check trivial always-true write predicates and PostgreSQL maintenance locks.
+- Limit scan file count and add deterministic lexical regression tests.
+- Integrate the v0.3 SQL Time Machine candidate by exact commit SHA.
+
 ## 0.2.0
 
 ### Review SQL and query impact together

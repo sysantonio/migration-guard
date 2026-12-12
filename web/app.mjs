@@ -166,7 +166,7 @@ async function run() {
     if (!statements && !comparison) throw Error(t('Añade SQL o dos grupos de planes.', 'Add SQL or two sets of plans.'));
     const failed = comparison?.failed || findings.some(f => strict || f.level === 'error');
     const verdict = failed ? 'BLOCK' : findings.length ? 'REVIEW' : 'PASS';
-    current = { schemaVersion:1, version:'0.2.0', example:sample || null, verdict, dialect,
+    current = { schemaVersion:1, version:'0.3.0', example:sample || null, verdict, dialect,
       migration:statements ? { statements, wrapped, strict, findings } : null, comparison };
     render();
   } catch (error) {
@@ -180,6 +180,8 @@ const advice = {
   DDL003:'Coordina el cambio de nombre con los lectores antiguos y limita la espera del bloqueo.',
   DDL004:'Comprueba los nulos y rellena las filas existentes antes de exigir un valor.',
   DML001:'La escritura carece de WHERE en su bloque. Revisa las filas afectadas y divide el trabajo en lotes.',
+  SQL002:'Clasifica y revisa manualmente la sentencia no reconocida.',
+  PG008:'Ensaya el bloqueo y la duración de la operación de mantenimiento.',
   SQL001:'Revisa manualmente la operación y las rutinas que invoca.',
   PG001:'La creación del índice puede bloquear escrituras. Evalúa CONCURRENTLY fuera de una transacción.',
   PG002:'Ejecuta esta operación de índice fuera de una transacción.',

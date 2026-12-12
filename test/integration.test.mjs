@@ -73,7 +73,7 @@ test('CLI, SARIF and Action agree about severity overrides and temporary excepti
   const sql = 'DROP TABLE old; CREATE INDEX idx ON orders (a);';
   writeFileSync(join(dir, 'change #1.sql'), sql);
   const baseline = JSON.parse(run(dir, '--json', '.').stdout);
-  assert.equal(baseline.version, '0.2.0');
+  assert.equal(baseline.version, '0.3.0');
   assert.equal(baseline.blocking, 1);
   const approval = {
     fingerprint: baseline.findings[0].fingerprint, reason: 'DB-42 retired', owner: '@ddl',

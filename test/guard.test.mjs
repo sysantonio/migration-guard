@@ -87,7 +87,7 @@ test('MySQL partition truncation removes data even without dropping the table', 
 
 test('PostgreSQL reindex and constraint behavior depends on the form used', () => {
   assert.deepEqual(rules('BEGIN; REINDEX INDEX CONCURRENTLY idx; COMMIT;'), ['PG002']);
-  assert.deepEqual(rules('REINDEX TABLE payments'), []);
+  assert.deepEqual(rules('REINDEX TABLE payments'), ['PG008']);
   assert.deepEqual(rules('ALTER TABLE p ADD CONSTRAINT p_name UNIQUE (name)'), ['PG006']);
   assert.deepEqual(rules('ALTER TABLE p ADD PRIMARY KEY USING INDEX idx'), []);
 });
@@ -143,7 +143,7 @@ test('unknown DDL and unsupported CTE shapes require review', () => {
   assert.deepEqual(rules("ALTER TYPE color ADD VALUE 'blue'; CREATE EXTENSION custom; MERGE INTO t"), ['SQL001', 'SQL001', 'SQL001']);
   assert.deepEqual(rules('WITH x AS (SELECT 1) SEARCH DEPTH FIRST BY k SET ord SELECT * FROM x'), ['SQL001']);
   assert.deepEqual(rules('ALTER TABLE t ADD (x int, y int), ALGORITHM=INSTANT', 'mysql'), ['SQL001']);
-  assert.deepEqual(rules('BEGIN; REINDEX (VERBOSE, CONCURRENTLY) INDEX idx; REINDEX (CONCURRENTLY OFF) TABLE t'), ['PG002']);
+  assert.deepEqual(rules('BEGIN; REINDEX (VERBOSE, CONCURRENTLY) INDEX idx; REINDEX (CONCURRENTLY OFF) TABLE t'), ['PG002','PG008']);
 });
 
 test('a policy receives the exact normalized statement once, with no report leakage', () => {

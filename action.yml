@@ -11,7 +11,7 @@ inputs:
     description: Full commit SHA for a merge-base comparison with committed HEAD
     required: false
   policy:
-    description: Optional trusted version 1 JSON policy inside the working directory
+    description: Optional v1 JSON policy; with base, read from the trusted target commit
     required: false
   wrapped:
     description: The migration runner wraps each file in a transaction

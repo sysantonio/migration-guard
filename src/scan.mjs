@@ -85,8 +85,20 @@ function* committed(path, base) {
   }
 }
 
-function readPolicy(path) {
+function readPolicy(path, base) {
   if (path === undefined) return parsePolicy('{"version":1}', ruleIds);
+  if (base !== undefined) {
+    // The target commit, not the proposed tree or an editable checkout, is
+    // authoritative for PR policy. Do not follow symlinks or submodules.
+    if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i.test(base) ||
+      decode(git('cat-file', '-t', base)).trim() !== 'commit') throw Error('Base must identify a full commit SHA');
+    const entry = decode(git('ls-tree', '-z', base, '--', path));
+    const match = /^(100(?:644|755)) blob ([0-9a-f]{40}|[0-9a-f]{64})\t[^\0]+\0$/u.exec(entry);
+    if (!match) throw Error('Expected a regular policy file committed in the trusted base');
+    const oid = match[2];
+    if (Number(decode(git('cat-file', '-s', oid))) > MiB) throw Error('Policy exceeds 1 MiB');
+    return parsePolicy(decode(git('cat-file', 'blob', oid)), ruleIds);
+  }
   checkParents(path);
   const stat = inspect(path);
   if (!stat.isFile() || stat.size > MiB) throw Error('Expected a regular policy file up to 1 MiB');
@@ -99,7 +111,7 @@ export function scan({ path, dialect, wrapped = false, failOn = 'error', base, p
   if (typeof wrapped !== 'boolean') throw Error('wrapped must be true or false');
   const input = localPath(path);
   const policyFile = policy === undefined ? undefined : localPath(policy);
-  const settings = readPolicy(policyFile);
+  const settings = readPolicy(policyFile, base);
   const changedOnly = base !== undefined;
   const sources = changedOnly ? committed(input, base) : workTree(input);
   const findings = [];
@@ -107,6 +119,7 @@ export function scan({ path, dialect, wrapped = false, failOn = 'error', base, p
   for (const { file, data } of sources) {
     if (data.length > 4 * MiB) throw Error('File exceeds 4 MiB: ' + file);
     if ((bytes += data.length) > 32 * MiB) throw Error('Total SQL exceeds 32 MiB');
+    if (files >= 4096) throw Error('Scan exceeds 4,096 SQL files');
     try {
       const report = check(decode(data), dialect, wrapped, identify);
       statements += report.statements;
