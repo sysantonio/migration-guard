@@ -45,6 +45,17 @@ export function staticEvidence(report,commit,base){
     int(report.blocking,50000)&&Array.isArray(report.findings)&&report.findings.length<=50000&&
     Array.isArray(report.incomplete)&&report.incomplete.length<=4096&&Array.isArray(report.policyIssues)&&report.policyIssues.length<=50000,
     'Invalid static report or revision mismatch');
+  need(report.files+report.incomplete.length===report.matched,'Static coverage does not match reported files');
+  const incompletePaths=new Set();
+  for(const item of report.incomplete){
+    need(obj(item)&&typeof item.file==='string'&&item.file.length>0&&item.file.length<=512&&
+      typeof item.reason==='string'&&['nonregular_migration','removed_migration','missing_or_stale_reviewed_sql',
+      'invalid_sql_blob','sql_review_incomplete'].includes(item.reason)&&!incompletePaths.has(item.file),'Invalid incomplete evidence');
+    incompletePaths.add(item.file);
+  }
+  for(const issue of report.policyIssues)need(obj(issue)&&['expired','stale'].includes(issue.type)&&
+    typeof issue.fingerprint==='string'&&/^[a-f0-9]{64}$/.test(issue.fingerprint),'Invalid policy issue');
+  need(report.files>0||report.findings.length===0,'Findings without reviewed files');
   const counts=new Map();
   let blocking=0;
   for(const finding of report.findings){
@@ -61,6 +72,7 @@ function queryEvidence(q){
   need(obj(q)&&label(q.name)&&number(q.beforeMs)&&number(q.afterMs)&&int(q.beforeSamples,256)&&q.beforeSamples>=1&&
     int(q.afterSamples,256)&&q.afterSamples>=1&&known(q.reasons,REASONS)&&int(q.scanChanges,8192)&&
     q.verdict===(q.reasons.length?'BLOCK':'PASS'),'Invalid performance evidence');
+  need(!q.reasons.includes('scan_change')||q.scanChanges>0,'Scan reason contradicts evidence');
   const recommendations=q.recommendations??[];
   need(known(recommendations,ADVICE),'Invalid recommendation codes');
   const deltaReadBlocks=q.deltaReadBlocks??null,deltaTempBlocks=q.deltaTempBlocks??null;
@@ -82,6 +94,8 @@ export function performanceEvidence(report,name){
     return {incomplete:false,blocked:report.failed,queries:[q]};
   }
   if(report.verdict==='INCOMPLETE')return {incomplete:true,blocked:false,queries:[]};
+  if(report.review!==undefined)need(report.schemaVersion===1&&['PASS','BLOCK'].includes(report.verdict)&&
+    report.failed===(report.verdict==='BLOCK'),'Invalid rehearsal verdict');
   const r=report.review??report;
   need(obj(r)&&r.schemaVersion===1&&['PASS','BLOCK'].includes(r.verdict)&&typeof r.failed==='boolean'&&
     r.failed===(r.verdict==='BLOCK')&&Array.isArray(r.queries)&&r.queries.length>=1&&r.queries.length<=16,
@@ -89,6 +103,7 @@ export function performanceEvidence(report,name){
   const queries=r.queries.map(queryEvidence);
   need(new Set(queries.map(q=>q.name)).size===queries.length,'Duplicate query labels');
   need(r.failed||!queries.some(q=>q.verdict==='BLOCK'),'Inconsistent combined verdict');
+  if(report.review!==undefined)need(report.failed||!r.failed,'Rehearsal contradicts combined verdict');
   return {incomplete:false,blocked:r.failed||report.verdict==='BLOCK',queries};
 }
 export function assess(config,input){

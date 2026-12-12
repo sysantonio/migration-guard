@@ -20,6 +20,15 @@ export function configuration({adapter,path,dialect,wrapped=false,failOn='warnin
   requireThat(ADAPTERS.includes(adapter),'Unsupported adapter');
   path??=choices.find(([a])=>a===adapter)?.[1];
   requireThat(path,'Supply the migration directory with --path');
+  safePath(path,true);
+  let prefix='.';
+  if(path!=='.')for(const part of path.split('/')){
+    prefix+='/'+part;
+    const stat=lstatSync(prefix);
+    requireThat(!stat.isSymbolicLink(),'Migration scope cannot contain symlinks');
+  }
+  const scope=lstatSync(path);
+  requireThat(scope.isDirectory()||scope.isFile(),'Migration scope must exist as a regular file or directory');
   return validateConfig({version:1,adapter,path:safePath(path,true),dialect,wrapped,failOn,policy:POLICY});
 }
 export function workflow(ref) {

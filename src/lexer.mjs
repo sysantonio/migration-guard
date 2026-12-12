@@ -65,6 +65,9 @@ export function* statements(sql, dialect) {
       skip(j);
       continue;
     }
+    // Unicode-escaped PostgreSQL identifiers can hide function/keyword spellings.
+    // The lightweight lexer does not decode them: require grammar-based/manual review.
+    if (pg && /^[uU]&["']/.test(sql.slice(i, i + 3))) fail('Unicode-escaped token requires manual review');
     if (pg && (ch === 'E' || ch === 'e') && sql[i + 1] === "'") {
       quote("'", true, 1); continue;
     }

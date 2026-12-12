@@ -166,7 +166,7 @@ async function run() {
     if (!statements && !comparison) throw Error(t('Añade SQL o dos grupos de planes.', 'Add SQL or two sets of plans.'));
     const failed = comparison?.failed || findings.some(f => strict || f.level === 'error');
     const verdict = failed ? 'BLOCK' : findings.length ? 'REVIEW' : 'PASS';
-    current = { schemaVersion:1, version:'0.5.0', example:sample || null, verdict, dialect,
+    current = { schemaVersion:1, version:'0.5.1', example:sample || null, verdict, dialect,
       migration:statements ? { statements, wrapped, strict, findings } : null, comparison };
     render();
   } catch (error) {

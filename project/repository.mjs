@@ -80,6 +80,10 @@ export function projectReview(base) {
   const trusted=base===undefined?head:revision(base);
   const c=validateConfig(json(blob(trusted,CONFIG,64*1024)));
   const partial=base!==undefined;
+  if(c.path!=='.'){
+    const scope=text(git('ls-tree','-z','--full-tree',trusted,'--',c.path));
+    requireThat(/^(040000 tree|100(?:644|755) blob) [a-f0-9]{40,64}\t/.test(scope),'Configured migration scope is missing or nonregular in trusted revision');
+  }
   const settings=parsePolicy(c.policy===undefined?'{"version":1}':text(blob(trusted,c.policy,MiB)),ruleIds);
   const ancestor=partial?revision(text(git('merge-base',trusted,head)).trim()):head;
   const all=partial?text(git('diff','--name-only','-z','--no-renames','--no-ext-diff','--no-textconv',ancestor,head,'--',c.path)):
@@ -113,14 +117,16 @@ export function projectReview(base) {
     } catch { incomplete.push({file:source,reason:sidecar?'missing_or_stale_reviewed_sql':'invalid_sql_blob'}); continue; }
     bytes+=sql.length;
     requireThat(bytes<=32*MiB,'Total reviewed input exceeds 32 MiB');
+    let result,projected;
     try {
-      const result=check(text(sql),c.dialect,c.wrapped,identify);
+      result=check(text(sql),c.dialect,c.wrapped,identify);
       requireThat(result.statements>0,'Empty migration');
-      files++; statements+=result.statements;
       const file=sidecar?source+'.review.sql':source;
-      findings.push(...fingerprintFindings(result.findings,file,c.dialect,c.wrapped));
-      requireThat(findings.length<=50000,'Too many findings');
-    } catch { incomplete.push({file:source,reason:'sql_review_incomplete'}); }
+      projected=fingerprintFindings(result.findings,file,c.dialect,c.wrapped);
+    } catch { incomplete.push({file:source,reason:'sql_review_incomplete'}); continue; }
+    requireThat(findings.length+projected.length<=50000,'Too many findings');
+    for(const f of projected)findings.push(f);
+    files++; statements+=result.statements;
   }
   const result=evaluate(findings,c.failOn,settings,partial);
   const verdict=incomplete.length?'INCOMPLETE':result.failed?'BLOCK':sources.size?'PASS':'SKIP';

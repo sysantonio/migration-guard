@@ -70,3 +70,10 @@ test('PR policy is read from target commit even when proposed and dirty policies
   writeFileSync('new-policy.json','{"version":1}');
   assert.throws(() => scan({path:'db',dialect:'postgres',base,policy:'new-policy.json'}), /trusted base/);
 });
+
+test('Unicode-escaped PostgreSQL tokens cannot silently bypass lightweight review',()=>{
+  for(const sql of ['SELECT U&"example"(1);','SELECT U&\'example\';']){
+    assert.throws(()=>check(sql,'postgres'),/Unicode-escaped token/);
+  }
+  assert.equal(check('SELECT \'U&example\';','postgres').statements,1);
+});

@@ -69,3 +69,15 @@ for(const [adapter,scope,source] of [['laravel','database/migrations','database/
     assert.equal(JSON.parse(r.stdout).incomplete[0].reason,'missing_or_stale_reviewed_sql');
   });
 }
+
+test('setup rejects nonexistent scope and partial review cannot hide a missing trusted scope',t=>{
+  const f=fixture(t);
+  f.save('migrations/01.sql','SELECT 1;');
+  assert.equal(f.run('init','--adapter','sql','--path','missing','--dialect','postgres').status,2);
+  assert.equal(f.run('init','--adapter','sql','--path','migrations','--dialect','postgres').status,0);
+  const config=JSON.parse(readFileSync(join(f.cwd,'.sql-change-review.json'),'utf8'));
+  f.save('.sql-change-review.json',JSON.stringify({...config,path:'missing'}));
+  const base=f.commit();
+  f.save('migrations/02.sql','DROP TABLE orders;');f.commit();
+  assert.equal(f.run('cli','--base',base).status,2);
+});

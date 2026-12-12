@@ -1,9 +1,14 @@
 {
   "name": "sysantonio-migration-guard",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "Pre-deploy checks for PostgreSQL and MySQL migrations",
-  "engines": { "node": ">=22" },
-  "scripts": { "test": "node --test" }
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "validate:local": "node --test dashboard/checks.mjs && node dashboard/benchmark.mjs"
+  }
 }

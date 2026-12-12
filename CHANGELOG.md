@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 (validation candidate)
+
+- Reject incomplete coverage and contradictory dashboard evidence.
+- Serialize project registration and enforce private database paths.
+- Reject missing trusted migration scopes and Unicode-escaped tokens in the lightweight parser.
+- Add local preflight and reproducible validation workloads.
+
 ## 0.5.0
 
 - Private multi-project SQLite workspace with durable, immutable commit/run evidence and browser dashboard.

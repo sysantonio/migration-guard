@@ -91,3 +91,18 @@ test('GitHub App JWT, scoped installation and stale revision rejection; no real 
   const before=calls.length;stale=true;await assert.rejects(publishCheck(config,review,options),/revision changed/);
   assert.ok(calls.slice(before).every(c=>!c.path.includes('check-runs')));
 });
+
+test('rejects inconsistent static coverage and contradictory performance evidence',()=>{
+  const config=projectConfig(load('project'));
+  for(const change of [{files:0,matched:1},{files:1,matched:2},{files:0,matched:0}]){
+    const data=input();
+    Object.assign(data.staticReport,change);
+    assert.throws(()=>assess(config,data),/coverage|verdict/);
+  }
+  const data=input();
+  data.performanceReport.queries[0].scanChanges=0;
+  assert.throws(()=>assess(config,data),/Scan reason/);
+  const wrapped=input();
+  wrapped.performanceReport={schemaVersion:1,verdict:'PASS',failed:false,review:performanceReport()};
+  assert.throws(()=>assess(config,wrapped),/contradicts/);
+});
