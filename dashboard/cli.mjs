@@ -5,7 +5,9 @@ import { Store } from './store.mjs';
 import { readJson } from './io.mjs';
 import { need } from './model.mjs';
 import { createDashboard } from './server.mjs';
-import { publishCheck } from './github.mjs';
+import { publishCheck,currentPullRequest } from './github.mjs';
+import { projectReview } from '../project/repository.mjs';
+import { resolve } from 'node:path';
 
 process.umask(0o077);
 const defaultDb=join(homedir(),'.sql-change-review','dashboard.sqlite');
@@ -15,6 +17,7 @@ const help=`SQL Change Review dashboard (Node.js 24+)
          [--static-report JSON] [--performance-report JSON] [--query LABEL] [--db PATH]
   list [--project ID] [--db PATH]
   serve [--port 8754] [--db PATH]     (SCR_ADMIN_TOKEN required)
+  collect-pr --project ID --pr NUMBER --checkout DIR --run LABEL [--performance-report JSON] [--query LABEL] [--publish] [--db PATH]
   github-publish --review NUMBER [--db PATH]  (GitHub App credentials required)
 `;
 let store;
@@ -23,7 +26,7 @@ try{
     config:{type:'string'},db:{type:'string',default:defaultDb},project:{type:'string'},commit:{type:'string'},
     run:{type:'string'},base:{type:'string'},pr:{type:'string'},'static-report':{type:'string'},
     'performance-report':{type:'string'},query:{type:'string'},port:{type:'string',default:'8754'},
-    review:{type:'string'},help:{type:'boolean'}
+    review:{type:'string'},checkout:{type:'string'},publish:{type:'boolean'},help:{type:'boolean'}
   }});
   if(values.help||!positionals.length)console.log(help);
   else{
@@ -39,6 +42,24 @@ try{
       if(values.query!==undefined)input.query=values.query;
       result=store.import(values.project,input);
     }else if(command==='list')result=values.project?store.reviews(values.project):store.projects();
+    else if(command==='collect-pr'){
+      const config=store.project(values.project);
+      const identity=await currentPullRequest(config,Number(values.pr));
+      need(typeof values.checkout==='string'&&values.checkout.length>0,'Supply a trusted local Git checkout');
+      const original=process.cwd();
+      const performanceReport=values['performance-report']?readJson(resolve(values['performance-report'])):undefined;
+      let staticReport;
+      try{process.chdir(resolve(values.checkout));staticReport=projectReview(identity.base);}finally{process.chdir(original);}
+      need(staticReport.head===identity.commit,'Local checkout must be the exact PR head; fetch the base revision too');
+      const input={...identity,run:values.run,staticReport};
+      if(performanceReport!==undefined)input.performanceReport=performanceReport;
+      if(values.query!==undefined)input.query=values.query;
+      result=store.import(config.id,input);
+      if(values.publish){
+        need(store.isLatestForRevision(result),'A newer review exists for this PR revision');
+        result={review:result,github:await publishCheck(config,result)};
+      }
+    }
     else if(command==='github-publish'){
       const review=store.review(Number(values.review));
       need(store.isLatestForRevision(review),'A newer review exists for this PR revision');

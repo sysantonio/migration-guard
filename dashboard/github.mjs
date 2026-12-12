@@ -49,10 +49,8 @@ function output(review){
   ].join('\n');
   return {title:review.verdict+' — '+review.queries.length+' measured workloads',summary};
 }
-export async function publishCheck(config,review,options={}){
-  need(config.repository&&config.repositoryId&&config.installationId&&review.project===config.id&&review.pr&&review.base&&
-    SHA.test(review.commit)&&SHA.test(review.base),'Project and review must have an explicit GitHub App / PR binding');
-  need(review.commit.length===40&&review.base.length===40,'GitHub check requires SHA-1 revision IDs');
+async function installation(config,options={}){
+  need(config.repository&&config.repositoryId&&config.installationId,'Project must have explicit GitHub App binding');
   const credentials=options.credentials??configured();
   const api=options.request??request;
   const appId=credentials.appId;
@@ -60,7 +58,23 @@ export async function publishCheck(config,review,options={}){
     repository_ids:[config.repositoryId],permissions:{checks:'write',pull_requests:'read'}
   });
   need(typeof access.token==='string'&&access.token.length>=20&&access.token.length<=8192&&!/[\r\n]/.test(access.token),'Invalid installation token');
-  const token=access.token,path='/repos/'+config.repository.split('/').map(encodeURIComponent).join('/');
+  return {api,appId,token:access.token,path:'/repos/'+config.repository.split('/').map(encodeURIComponent).join('/')};
+}
+export async function currentPullRequest(config,number,options={}){
+  need(Number.isSafeInteger(number)&&number>0,'Invalid PR number');
+  const {api,token,path}=await installation(config,options);
+  const pr=await api('GET',path+'/pulls/'+number,token);
+  need(pr.state==='open'&&pr.number===number&&pr.base?.repo?.id===config.repositoryId&&
+    pr.base.repo.full_name.toLowerCase()===config.repository.toLowerCase()&&
+    typeof pr.head?.sha==='string'&&/^[a-f0-9]{40}$/.test(pr.head.sha)&&typeof pr.base?.sha==='string'&&/^[a-f0-9]{40}$/.test(pr.base.sha),
+    'PR is unavailable or repository/revision binding failed');
+  return {commit:pr.head.sha,base:pr.base.sha,pr:number};
+}
+export async function publishCheck(config,review,options={}){
+  need(config.repository&&config.repositoryId&&config.installationId&&review.project===config.id&&review.pr&&review.base&&
+    SHA.test(review.commit)&&SHA.test(review.base),'Project and review must have an explicit GitHub App / PR binding');
+  need(review.commit.length===40&&review.base.length===40,'GitHub check requires SHA-1 revision IDs');
+  const {api,appId,token,path}=await installation(config,options);
   const pr=await api('GET',path+'/pulls/'+review.pr,token);
   need(pr.state==='open'&&pr.number===review.pr&&pr.base?.repo?.id===config.repositoryId&&
     pr.base.repo.full_name.toLowerCase()===config.repository.toLowerCase()&&

@@ -51,7 +51,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: sysantonio/migration-guard@v0.4.0
+      - uses: sysantonio/migration-guard@v0.5.0
         with:
           path: db/migrations
           dialect: postgres
@@ -121,3 +121,7 @@ Read the [release notes](RELEASE_NOTES_0.3.0.md) and [security boundaries](SECUR
 ## v0.4 project onboarding
 
 Start with [the setup guide](docs/onboarding.md) to generate a project config, policy and GitHub workflow without running application code. SQL, Prisma and Flyway SQL migrations are reviewed directly. Laravel and Django require reviewed rendered SQL bound to the committed migration bytes. Use [local history and MCP](docs/history-mcp.md) to inspect regressions per commit and give local coding agents the same read-only checks. The browser now shows representative before/after plan trees.
+
+## v0.5 private workspace
+
+Use [the dashboard guide](docs/dashboard.md) to register projects and import committed migration and query-performance evidence into a private SQLite database. Node.js 24+; loopback-only browser with operator token; no external service. Critical workloads can require independent sample counts, median thresholds and access-path gates. Optional GitHub App publication uses an explicitly bound repository/installation and checks exact PR head/base before publishing. See the guide for the trusted collector and limitations. The recommendations are measured-evidence guidance, not automatically generated or applied SQL.

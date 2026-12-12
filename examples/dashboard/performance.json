@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "verdict": "BLOCK",
+  "failed": true,
+  "migrations": {
+    "verdict": "PASS",
+    "statements": 1,
+    "findings": []
+  },
+  "queries": [
+    {
+      "name": "order-total",
+      "verdict": "BLOCK",
+      "beforeMs": 2,
+      "afterMs": 20,
+      "beforeSamples": 3,
+      "afterSamples": 3,
+      "scanChanges": 1,
+      "deltaReadBlocks": 1000,
+      "deltaTempBlocks": 0,
+      "reasons": [
+        "timing",
+        "scan_change"
+      ]
+    }
+  ]
+}

@@ -11,7 +11,7 @@ const advice={
  review_estimates:'Review row estimates and statistics.',
  review_tail:'Investigate observed p95 behavior.'
 };
-let token='',projects=[],rows=[],selected='',busy=false,generation=0;
+let token='',projects=[],rows=[],selected='',generation=0;
 function message(s){el('message').textContent=s;}
 async function api(path){
  const r=await fetch(path,{headers:{Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(10000)});
@@ -66,22 +66,22 @@ function draw(){
  if(!sorted.length)holder.append(make('p','No performance evidence in the latest review.'));
 }
 async function load(append=false){
- if(!selected||busy)return;busy=true;const epoch=generation,project=selected;el('older').disabled=true;
+ if(!selected)return;const epoch=++generation,project=selected;el('older').disabled=true;
  try{const before=append&&rows.length?'&before='+rows.at(-1).id:'';
   const next=await api('/api/projects/'+encodeURIComponent(project)+'/reviews?limit=50'+before);
   if(epoch!==generation||project!==selected)return;rows=append?[...rows,...next]:next;draw();el('older').disabled=next.length<50;message('');
- }catch(e){if(epoch===generation)message(e.message);}finally{busy=false;}
+ }catch(e){if(epoch===generation)message(e.message);}
 }
 async function refresh(){
- const epoch=generation;
- projects=await api('/api/projects');if(epoch!==generation)return;
+ const epoch=++generation;
+ const fetched=await api('/api/projects');if(epoch!==generation)return;projects=fetched;
  if(!projects.some(p=>p.id===selected))selected=projects[0]?.id??'';
  el('projects').replaceChildren(...projects.map(p=>{const o=make('option',p.name);o.value=p.id;return o;}));el('projects').value=selected;
  rows=[];draw();if(selected)await load();else message('Register a project from the dashboard CLI.');
 }
 el('unlock').addEventListener('submit',async e=>{e.preventDefault();token=el('token').value;el('token').value='';
  try{await refresh();el('login').hidden=true;el('workspace').hidden=false;}catch(e){reset();message(e.message);}});
-el('projects').addEventListener('change',()=>{selected=el('projects').value;rows=[];el('detail').hidden=true;draw();load();});
+el('projects').addEventListener('change',()=>{generation++;selected=el('projects').value;rows=[];el('detail').hidden=true;draw();load();});
 el('filter').addEventListener('change',draw);el('refresh').addEventListener('click',()=>refresh().catch(e=>message(e.message)));
 el('older').addEventListener('click',()=>load(true));el('closeDetail').addEventListener('click',()=>{el('detail').hidden=true;});
 el('lock').addEventListener('click',()=>{reset();message('Workspace locked.');});
